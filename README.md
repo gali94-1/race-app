@@ -15,11 +15,35 @@ and press Ctrl+C in it to stop.
 ## Try it with made-up data
 
 Import `sample-data/sample-export.zip`. It has 12 made-up runs, a walk and a bike
-ride, so you should see "12 runs found" and the newest 10 in the list.
+ride, so you should see "12 runs found". The newest 10 are on the Runs screen.
+
+## How the dashboard counts
+
+- Weeks run Monday to Sunday. A run belongs to the week it started in.
+- 4-week averages leave out the current week and count weeks with no runs as zero.
+- "Last 30 days" means today and the 29 days before it. "Last 90 days" works the
+  same way.
+- Average pace is total time divided by total distance.
+- A run with no recorded distance counts as a run, but is left out of distance
+  and pace. The dashboard says when this happens.
+
+## The plan
+
+- The sessions are written in `src/lib/plan.ts`. The app never changes their
+  wording or distance, and missed distance is never added to a later session.
+- Moves, skips and matched runs only happen when you press a button.
+- "Running days" means sessions in the plan that are not skipped. Other runs you
+  import are not counted.
+
+## Backup and restore
+
+On the Data screen, **Save backup** downloads one file with your runs and plan
+entries. **Restore** replaces everything in the app with that file, after asking.
+Keep backups out of public places: they contain health data.
 
 ## Other commands
 
-- `npm.cmd test` checks the import code.
+- `npm.cmd test` checks the import, dashboard, plan and backup code.
 - `npm.cmd run build` checks for mistakes and makes a finished version in `dist`.
 - `npm.cmd run sample` makes the sample file again.
 
@@ -27,5 +51,6 @@ ride, so you should see "12 runs found" and the newest 10 in the list.
 
 - Runs are saved in this browser, at this exact address. Another browser or
   device will not show them, and clearing the browser's site data deletes them.
-  Importing your export again brings them back.
+  Importing your export again brings runs back, but only a backup brings back
+  what you recorded in the plan.
 - `.gitignore` keeps zip, XML and GPX files and backups out of Git.
