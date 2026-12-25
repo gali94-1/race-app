@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { BackupPanel } from './BackupPanel.tsx'
 import { Dashboard } from './Dashboard.tsx'
+import { ImportMatches } from './ImportMatches.tsx'
 import { ImportPanel } from './ImportPanel.tsx'
 import { loadAll } from './lib/db.ts'
+import { buildSessions } from './lib/plan.ts'
+import { outcomeOf } from './lib/progress.ts'
 import { countedRuns } from './lib/typedRuns.ts'
 import type { Saved } from './lib/types.ts'
 import { PlanTab } from './PlanTab.tsx'
@@ -26,6 +29,7 @@ export function App() {
   // `now` is read together with the saved data, so the numbers always match the date.
   const [data, setData] = useState<(Saved & { now: Date }) | null>(null)
   const [failed, setFailed] = useState(false)
+  const [imports, setImports] = useState(0)
 
   const refresh = useCallback(() => {
     return loadAll().then(
@@ -58,7 +62,9 @@ export function App() {
   useEffect(() => {
     if (failed) window.splash?.fail()
     else if (data) {
-      const active = data.races.find((race) => race.active)
+      const active = data.races.find(
+        (race) => race.active && !outcomeOf(buildSessions(race, data.records)),
+      )
       window.splash?.setRace(active ? { name: active.name, date: active.date } : null)
       void window.splash?.done()
     }
@@ -79,7 +85,8 @@ export function App() {
         )}
         {/* Hidden rather than removed, so changing screen does not stop an import. */}
         <div hidden={screen !== 'Data'}>
-          <ImportPanel onImported={refresh} />
+          <ImportPanel onImported={() => void refresh().then(() => setImports((n) => n + 1))} />
+          {data && imports > 0 && <ImportMatches key={imports} saved={data} onSaved={refresh} />}
           {data && <BackupPanel saved={data} onRestored={refresh} />}
         </div>
         {!failed && data && screen !== 'Data' && (

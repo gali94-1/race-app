@@ -12,8 +12,10 @@ import {
   putRace,
   setActive,
 } from './lib/races.ts'
-import type { Race, Run, Saved } from './lib/types.ts'
+import { outcomeOf, progressOf } from './lib/progress.ts'
+import type { Race, Run, Saved, SessionRecord } from './lib/types.ts'
 import { OverlapForm } from './OverlapForm.tsx'
+import { ProgressBar } from './ProgressBar.tsx'
 import { PlanWizard } from './PlanWizard.tsx'
 import { RaceForm } from './RaceForm.tsx'
 import { RaceScreen } from './RaceScreen.tsx'
@@ -40,6 +42,17 @@ export function PlanTab(props: {
   const today = toDay(now)
   const [, , id, action, afterChoice] = props.hash.split('/')
   const race = races.find((r) => r.id === id)
+  const isFinished = (r: Race) => outcomeOf(buildSessions(r, saved.records)) !== null
+  const finished = races.filter(isFinished).map((r) => r.id)
+  /** A finished race never overlaps another one. */
+  const findOverlap = (r: Race, all: Race[]) =>
+    finished.includes(r.id)
+      ? null
+      : overlappingRace(
+          r,
+          all.filter((other) => !finished.includes(other.id)),
+          today,
+        )
 
   /** Saves a change, then moves on. If saving fails, stays here and says so. */
   async function save(change: () => Promise<void>, next: () => void) {
@@ -54,9 +67,9 @@ export function PlanTab(props: {
   }
 
   function saveRace(edited: Race) {
-    const updated = putRace(races, edited, today)
+    const updated = putRace(races, edited, today, finished)
     const isNewDate = race?.date !== edited.date
-    const ask = isNewDate && overlappingRace(edited, updated, today)
+    const ask = isNewDate && findOverlap(edited, updated)
     const isChanged =
       race !== undefined &&
       (isNewDate || race.distanceKm !== edited.distanceKm || race.targetSec !== edited.targetSec)
@@ -84,7 +97,7 @@ export function PlanTab(props: {
   }
 
   function makeActive(chosen: Race) {
-    if (overlappingRace(chosen, races, today)?.active) go(`/${chosen.id}/choose`)
+    if (findOverlap(chosen, races)?.active) go(`/${chosen.id}/choose`)
     else
       void save(
         () => saveRaces(setActive(races, chosen.id)),
@@ -92,7 +105,7 @@ export function PlanTab(props: {
       )
   }
 
-  const other = race && overlappingRace(race, races, today)
+  const other = race && findOverlap(race, races)
 
   return (
     <>
@@ -104,7 +117,7 @@ export function PlanTab(props: {
       {id === 'new' ? (
         <RaceForm key="new" race={null} today={today} onSave={saveRace} />
       ) : !race ? (
-        <RaceList races={races} today={today} />
+        <RaceList races={races} records={saved.records} today={today} />
       ) : action === 'edit' ? (
         <RaceForm key={race.id} race={race} today={today} onSave={saveRace} />
       ) : action === 'choose' && other ? (
@@ -146,7 +159,7 @@ export function PlanTab(props: {
           now={now}
           onSave={(planned, kept) =>
             save(
-              () => savePlan(putRace(races, planned, today), planned.id, kept),
+              () => savePlan(putRace(races, planned, today, finished), planned.id, kept),
               () => go(`/${planned.id}`),
             )
           }
@@ -159,7 +172,7 @@ export function PlanTab(props: {
           runs={saved.runs}
           records={saved.records}
           now={now}
-          canPlan={canPlan(race, today)}
+          canPlan={canPlan(race, today) && !finished.includes(race.id)}
           onSaved={onSaved}
           onMakeActive={() => makeActive(race)}
           onDelete={() => save(() => deleteRace(race.id), go)}
@@ -169,28 +182,42 @@ export function PlanTab(props: {
   )
 }
 
-function RaceList({ races, today }: { races: Race[]; today: string }) {
-  const upcoming = races.filter((r) => r.date >= today)
-  const past = races.filter((r) => r.date < today)
+function RaceList(props: { races: Race[]; records: SessionRecord[]; today: string }) {
+  const { races, records, today } = props
+  const outcome = (race: Race) => outcomeOf(buildSessions(race, records))
+  const isOpen = (race: Race) => race.date >= today && !outcome(race)
+  const upcoming = races.filter(isOpen)
+  const past = races.filter((r) => !isOpen(r))
   const sorted = [...upcoming.sort(byDate), ...past.sort(byDate).reverse()]
 
   return (
     <section aria-labelledby="races-title">
       <h2 id="races-title">Your races</h2>
       {races.length === 0 && <p className="note">Add a race to start training for it.</p>}
-      {upcoming.length > 0 && !races.some((r) => r.active) && (
+      {upcoming.length > 0 && !upcoming.some((r) => r.active) && (
         <p className="note">No race is active. Open the one you are training for to make it active.</p>
       )}
       <ul className="races">
         {sorted.map((race) => {
           const days = daysBetween(today, race.date)
           const later = races.find((r) => r.id === race.trainingFor)
+          const progress = progressOf(race, buildSessions(race, records))
+          const state =
+            outcome(race) === 'completed'
+              ? 'Completed'
+              : outcome(race) === 'missed'
+                ? 'Closed'
+                : days < 0
+                  ? 'Past'
+                  : race.active
+                    ? 'Active'
+                    : 'Paused'
           return (
             <li key={race.id}>
               <a href={`#/plan/${race.id}`}>
                 <span className="name">{race.name}</span>
-                <span className={race.active && days >= 0 ? 'state active' : 'state'}>
-                  {days < 0 ? 'Past' : race.active ? 'Active' : 'Paused'}
+                <span className={state === 'Active' || state === 'Completed' ? 'state active' : 'state'}>
+                  {state}
                 </span>
                 <span className="note">
                   {formatDate(fromDay(race.date))}
@@ -200,6 +227,7 @@ function RaceList({ races, today }: { races: Race[]; today: string }) {
                   {describeDistance(race)}. {describeTarget(race)}.
                   {later && ` Training run for ${later.name}.`}
                 </span>
+                {progress && <ProgressBar progress={progress} label={`${race.name} progress`} />}
               </a>
             </li>
           )

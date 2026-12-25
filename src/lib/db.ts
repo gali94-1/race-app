@@ -84,13 +84,15 @@ export function loadAll(): Promise<Saved> {
   })
 }
 
-/** Saves session records, together with any runs typed in or replaced by them. */
+/** Saves session records, together with any runs and races that change with them. */
 export function saveRecords(
   changed: SessionRecord[],
   typed: Run[] = [],
   replacedRunIds: string[] = [],
+  changedRaces: Race[] = [],
 ): Promise<void> {
-  return transact('readwrite', ({ records, runs }) => {
+  return transact('readwrite', ({ records, runs, races }) => {
+    for (const race of changedRaces) races.put(race)
     for (const record of changed) records.put(record)
     for (const id of replacedRunIds) runs.delete(id)
     for (const run of typed) runs.put(run)

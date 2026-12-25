@@ -1,14 +1,12 @@
 import { useEffect, useState } from 'react'
-import { saveRecords } from './lib/db.ts'
-import { formatDate, formatDuration, formatPace, formatShortDate, formatWeekday } from './lib/format.ts'
+import { Celebration } from './Celebration.tsx'
+import { formatDate, formatShortDate, formatWeekday } from './lib/format.ts'
 import {
   addDays,
   buildSessions,
-  confirmRun,
   currentPain,
   daysBetween,
   fromDay,
-  matchSuggestions,
   needsCare,
   nextSessions,
   setStatus,
@@ -18,19 +16,13 @@ import {
 } from './lib/plan.ts'
 import { mondayOf } from './lib/planner.ts'
 import { describeDistance, describeTarget } from './lib/races.ts'
+import { outcomeOf, progressOf } from './lib/progress.ts'
 import { isTyped } from './lib/typedRuns.ts'
 import type { PlanWeek, Race, Run, SessionRecord } from './lib/types.ts'
+import { MatchPrompts, describeRun, matchesFor } from './MatchPrompts.tsx'
+import { ProgressBar } from './ProgressBar.tsx'
+import { saveSessions } from './saveSessions.ts'
 import { SessionRow } from './SessionRow.tsx'
-
-const describeRun = (run: Run) =>
-  [
-    run.distanceKm === null ? 'distance not recorded' : `${run.distanceKm.toFixed(2)} km`,
-    formatDuration(run.durationSec),
-    run.distanceKm ? `${formatPace(run.durationSec / run.distanceKm)} min/km` : null,
-    run.avgHeartRate ? `${Math.round(run.avgHeartRate)} bpm` : null,
-  ]
-    .filter(Boolean)
-    .join(', ')
 
 const describe = (s: Session) => `${formatWeekday(fromDay(s.record.date))}: ${s.text}`
 
@@ -69,10 +61,12 @@ export function RaceScreen(props: {
   const next = nextSessions(sessions, today)
   const daysLeft = daysBetween(today, race.date)
   const pain = currentPain(sessions)
-  // A paused race asks only when a typed run might have been imported as well.
-  const matches = matchSuggestions(sessions, runs).filter(
-    ({ session }) => race.active || isTyped(session.record.runId),
-  )
+  const matches = matchesFor(race, sessions, runs)
+  const raceDay = sessions.find((s) => s.kind === 'race')
+  const outcome = outcomeOf(sessions)
+  const progress = progressOf(race, sessions)
+  // Confetti plays when you finish, not every time you look.
+  const [justFinished, setJustFinished] = useState(false)
 
   // A session can be moved into a week the plan has no sessions for.
   const planWeeks = plan?.weeks ?? []
@@ -93,15 +87,15 @@ export function RaceScreen(props: {
   const save = (...records: SessionRecord[]) => saveWithRun(records, null)
 
   async function saveWithRun(records: SessionRecord[], typed: Run | null) {
-    // A typed run goes when its session is undone, or an imported run replaces it.
-    const replaced = records.flatMap((record) => {
-      const before = sessions.find((s) => s.id === record.id)?.record.runId ?? null
-      return isTyped(before) && before !== record.runId ? [before!] : []
-    })
     try {
-      await saveRecords(records, typed ? [typed] : [], replaced)
+      await saveSessions(race, props.records, records, typed)
       setSaveFailed(false)
       await onSaved()
+      const finished = records.some((r) => r.id === raceDay?.id && r.status === 'done') && !outcome
+      if (finished) {
+        setJustFinished(true)
+        setJump({ to: 'finish' })
+      }
       return true
     } catch {
       setSaveFailed(true)
@@ -138,6 +132,8 @@ export function RaceScreen(props: {
         {props.trainingFor && ` Training run for ${props.trainingFor}.`}
       </p>
 
+      {progress && <ProgressBar progress={progress} label={`${race.name} progress`} />}
+
       {saveFailed && (
         <p className="error" role="alert">
           That change could not be saved. Check that your device has free space, then try again.
@@ -156,7 +152,50 @@ export function RaceScreen(props: {
         )}
       </p>
 
-      {!race.active && daysLeft >= 0 && (
+      {outcome === 'completed' && (
+        <section className="panel celebrate" id="finish" tabIndex={-1}>
+          {justFinished && <Celebration />}
+          <h2>You finished {race.name}!</h2>
+          <p>Well done. All that training paid off.</p>
+          {raceDay && !raceDay.record.runId && (
+            <div className="actions">
+              <button className="button" onClick={() => openSession(raceDay.id)}>
+                Add your time
+              </button>
+            </div>
+          )}
+        </section>
+      )}
+      {outcome === 'missed' && raceDay && (
+        <section className="panel">
+          <h2>Plan closed</h2>
+          <p>
+            You missed this race, so the app no longer gives suggestions for it. Everything you recorded is
+            kept.
+          </p>
+          <div className="actions">
+            <button className="button secondary" onClick={() => save(setStatus(raceDay.record, 'planned'))}>
+              Reopen plan
+            </button>
+          </div>
+        </section>
+      )}
+      {!outcome && raceDay && daysLeft <= 0 && (
+        <section className="panel">
+          <h2>How did the race go?</h2>
+          <div className="actions">
+            <button className="button" onClick={() => save(setStatus(raceDay.record, 'done'))}>
+              I finished it
+            </button>
+            <button className="button secondary" onClick={() => save(setStatus(raceDay.record, 'skipped'))}>
+              I missed it
+            </button>
+          </div>
+          <p className="note">Choosing "I missed it" closes the plan. You can reopen it.</p>
+        </section>
+      )}
+
+      {!race.active && !outcome && daysLeft >= 0 && (
         <section className="panel">
           <h2>Paused</h2>
           <p>You are not training for this race now, so it gives no suggestions.</p>
@@ -186,7 +225,7 @@ export function RaceScreen(props: {
         </section>
       )}
 
-      {plan && race.active && (
+      {plan && race.active && !outcome && (
         <section className="panel" aria-labelledby="next-title">
           {next.length === 0 ? (
             <h2 id="next-title">No sessions left to do</h2>
@@ -275,38 +314,15 @@ export function RaceScreen(props: {
         </div>
       )}
 
-      {matches.map(({ session, run }) => {
-        const typed = runs.find((r) => r.id === session.record.runId)
-        return (
-          <section className="panel" key={`${session.id} ${run.id}`}>
-            <h2>{typed ? 'Is this the run you typed in?' : 'Is this your session?'}</h2>
-            <p>Planned for {describe(session)}</p>
-            {typed && <p>You typed in: {describeRun(typed)}</p>}
-            <p>Imported run that day: {describeRun(run)}</p>
-            <div className="actions">
-              <button
-                className="button"
-                onClick={async () => {
-                  if (await save(confirmRun(session.record, run.id))) openSession(session.id)
-                }}
-              >
-                {typed ? 'Yes, use the imported run' : 'Yes, mark as done'}
-              </button>
-              <button
-                className="button secondary"
-                onClick={() =>
-                  save({
-                    ...session.record,
-                    rejectedRunIds: [...session.record.rejectedRunIds, run.id],
-                  })
-                }
-              >
-                No, not this one
-              </button>
-            </div>
-          </section>
-        )
-      })}
+      <MatchPrompts
+        matches={matches}
+        runs={runs}
+        onAnswer={async (record, session, isMatch) => {
+          const isSaved = await save(record)
+          // Finishing the race has its own message to go to.
+          if (isSaved && isMatch && session.kind !== 'race') openSession(session.id)
+        }}
+      />
 
       {weeks.map((week) => {
         const sunday = addDays(week.monday, 6)

@@ -59,6 +59,13 @@ ride, so you should see "12 runs found". The newest 10 are on the Runs screen.
 - "Running days" means sessions in the plan that are not skipped. Other runs you
   import are not counted.
 
+## Progress
+
+- Progress is the planned distance of completed sessions out of all planned
+  distance, including the race. Skipped sessions are left out of both.
+- It stops at 99% until you mark the race as finished. If you miss the race, its
+  plan closes without reaching 100%.
+
 ## Runs you type in
 
 - When you mark a session done, you can enter its start time, time taken,

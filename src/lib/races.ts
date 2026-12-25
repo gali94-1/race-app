@@ -41,13 +41,17 @@ export function overlappingRace(race: Race, races: Race[], today: string): Race 
 export const setActive = (races: Race[], id: string): Race[] =>
   races.map((r) => ({ ...r, active: r.id === id }))
 
-/** Adds or replaces a race, and forgets training-run links that no longer make sense. */
-export function putRace(races: Race[], race: Race, today: string): Race[] {
+/**
+ * Adds or replaces a race, and forgets training-run links that no longer make sense.
+ * `finished` holds the ids of races that are completed or missed.
+ */
+export function putRace(races: Race[], race: Race, today: string, finished: string[] = []): Race[] {
   const exists = races.some((r) => r.id === race.id)
   const next = exists ? races.map((r) => (r.id === race.id ? race : r)) : [...races, race]
   const active = next.find((r) => r.active)
   // With nothing else to train for, a new race becomes the active one.
-  const activate = !exists && race.date >= today && (!active || active.date < today)
+  const activate =
+    !exists && race.date >= today && (!active || active.date < today || finished.includes(active.id))
   return cleanLinks(activate ? setActive(next, race.id) : next)
 }
 

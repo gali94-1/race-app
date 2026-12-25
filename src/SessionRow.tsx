@@ -31,12 +31,15 @@ export function SessionRow(props: {
   const { session, today, linkedRun, open, onToggle, onSave } = props
   const { record } = session
   const { status } = record
+  const isRace = session.kind === 'race'
 
   const state =
     status === 'done'
       ? 'Done'
       : status === 'skipped'
-        ? 'Skipped'
+        ? isRace
+          ? 'Missed'
+          : 'Skipped'
         : record.date === today
           ? 'Today'
           : record.date < today
@@ -65,14 +68,22 @@ export function SessionRow(props: {
         {status === 'planned' ? (
           <>
             <div className="actions">
-              <button className="button" onClick={() => onSave(setStatus(record, 'done'))}>
-                Done
-              </button>
+              {(!isRace || record.date <= today) && (
+                <button className="button" onClick={() => onSave(setStatus(record, 'done'))}>
+                  {isRace ? 'I finished it' : 'Done'}
+                </button>
+              )}
               <button className="button secondary" onClick={() => onSave(setStatus(record, 'skipped'))}>
-                Skipped
+                {!isRace ? 'Skipped' : record.date <= today ? 'I missed it' : "I'm not running it"}
               </button>
             </div>
-            {session.kind !== 'race' && (
+            {isRace && (
+              <p className="note">
+                {record.date > today && 'You can mark the race as finished from race day. '}
+                If you miss it, its plan closes. You can reopen it.
+              </p>
+            )}
+            {!isRace && (
               <MoveForm
                 key={record.date}
                 race={props.race}
@@ -85,7 +96,7 @@ export function SessionRow(props: {
         ) : (
           <>
             {linkedRun && <p>Matched to your imported run: {linkedRun}.</p>}
-            {status === 'skipped' && (
+            {status === 'skipped' && !isRace && (
               <p className="note">Your other sessions stay as they are. Don't add this distance to them.</p>
             )}
             <DetailsForm
@@ -96,7 +107,9 @@ export function SessionRow(props: {
             />
             <div className="actions">
               <button className="button secondary" onClick={() => onSave(setStatus(record, 'planned'))}>
-                Undo {status === 'done' ? 'done' : 'skipped'}
+                {isRace && status === 'skipped'
+                  ? 'Reopen plan'
+                  : `Undo ${status === 'done' ? 'done' : 'skipped'}`}
               </button>
             </div>
           </>

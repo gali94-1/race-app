@@ -289,3 +289,40 @@ a:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outli
 .plan-week .changes li { padding: 0.375rem 0; }
 .save-plan { margin-top: 2rem; }
 .save-plan + .note { margin-top: 0.75rem; }
+
+/* Progress */
+.progress {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: 0.75rem;
+  margin: 0.5rem 0 0;
+}
+.races .progress { grid-column: 1 / -1; }
+.track { display: block; height: 0.5rem; overflow: hidden; border-radius: 4px; background: var(--line); }
+.fill { display: block; height: 100%; border-radius: 4px; background: var(--accent); transition: width 0.4s; }
+.percent { font-weight: 600; font-variant-numeric: tabular-nums; }
+.progress .note { grid-column: 1 / -1; }
+.import-matches { margin-top: 2rem; }
+.progress + .countdown { margin-top: 0.75rem; }
+
+/* Leaves room above for the back button, the race name and the full bar. */
+.celebrate { position: relative; overflow: hidden; scroll-margin-top: 15rem; }
+.celebrate:focus { outline: none; }
+.confetti { position: absolute; inset: 0; pointer-events: none; }
+.confetti span {
+  position: absolute;
+  top: -0.75rem;
+  width: 0.5rem;
+  height: 0.75rem;
+  border-radius: 2px;
+  background: var(--accent);
+  animation: fall 1.4s ease-in both;
+}
+.confetti span:nth-child(3n) { background: light-dark(#d08a12, #ffcf6b); }
+.confetti span:nth-child(3n + 1) { background: light-dark(#b8472f, #ff9d85); }
+@keyframes fall { to { transform: translateY(18rem) rotate(320deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .confetti { display: none; }
+  .fill { transition: none; }
+}
