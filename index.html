@@ -11,9 +11,166 @@
     <meta name="apple-mobile-web-app-title" content="My runs" />
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#111715" media="(prefers-color-scheme: dark)" />
+    <!-- Plain green pictures iPhones show for the moment before this page appears. -->
+    <link rel="apple-touch-startup-image" href="/startup/640x1136.png" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="/startup/750x1334.png" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="/startup/1242x2208.png" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="/startup/1125x2436.png" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="/startup/828x1792.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="/startup/1242x2688.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="/startup/1170x2532.png" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="/startup/1284x2778.png" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="/startup/1179x2556.png" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="/startup/1290x2796.png" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="/startup/1206x2622.png" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="/startup/1320x2868.png" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="/startup/1260x2736.png" media="(device-width: 420px) and (device-height: 912px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
     <title>My runs</title>
+    <style>
+      /* Loading screen. It is here, not in styles.css, so it appears straight away. */
+      html.splashing { background: #17604a; }
+      #splash {
+        position: fixed;
+        inset: 0;
+        z-index: 10;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        box-sizing: border-box;
+        overflow: auto;
+        padding: calc(env(safe-area-inset-top) + 1.5rem) calc(env(safe-area-inset-right) + 1.5rem)
+          calc(env(safe-area-inset-bottom) + 1.5rem) calc(env(safe-area-inset-left) + 1.5rem);
+        background: #17604a;
+        color: #fff;
+        font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+        line-height: 1.5;
+        text-align: center;
+      }
+      #splash[hidden], #splash [hidden] { display: none; }
+      #splash svg { flex: none; width: 10rem; margin-bottom: 1.5rem; }
+      #splash path { stroke-dasharray: 1 2; animation: draw 0.9s ease-in-out both; }
+      #splash p { max-width: 22rem; margin: 0; }
+      #splash .name { font-size: 1.5rem; font-weight: 600; }
+      #splash button {
+        min-height: 3rem;
+        margin-top: 1.25rem;
+        padding: 0 1.5rem;
+        border: 0;
+        border-radius: 8px;
+        background: #fff;
+        color: #17604a;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      #splash button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+      #splash.leaving { opacity: 0; pointer-events: none; transition: opacity 0.3s; }
+      @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+      @media (prefers-reduced-motion: reduce) {
+        #splash path { animation: none; }
+        #splash.leaving { transition: none; }
+      }
+    </style>
   </head>
   <body>
+    <div id="splash">
+      <svg viewBox="4 9 24 14" aria-hidden="true">
+        <path d="M6 21c5 0 5-10 10-10s5 10 10 10" pathLength="1" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" />
+      </svg>
+      <p class="name">Personal race app</p>
+      <p id="splash-countdown"></p>
+      <div id="splash-problem" role="alert"></div>
+      <button id="splash-retry" type="button" hidden>Try again</button>
+    </div>
+    <script>
+      // Runs before the app loads. The app calls splash.done() or splash.fail().
+      ;(() => {
+        const get = (id) => document.getElementById(id)
+        const splash = get('splash')
+        const page = document.documentElement
+        const themes = [...document.querySelectorAll('meta[name="theme-color"]')]
+        const colours = themes.map((meta) => meta.content)
+        let finished = false
+        let firstFrame = null
+
+        function show() {
+          splash.hidden = false
+          page.classList.add('splashing')
+          // Turns the strip around the iPhone notch green too.
+          themes.forEach((meta) => (meta.content = '#17604a'))
+        }
+
+        function showProblem(text) {
+          if (finished) return
+          show()
+          get('splash-countdown').hidden = true
+          get('splash-problem').textContent = text
+          get('splash-retry').hidden = false
+        }
+
+        const now = new Date()
+        const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
+        const days = (Date.UTC(2027, 0, 31) - today) / 86400000
+        get('splash-countdown').textContent =
+          days > 0 ? `${days} ${days === 1 ? 'day' : 'days'} until 31 January 2027`
+          : days === 0 ? 'Race day!'
+          : ''
+
+        // This note lasts until the app is fully closed, so a reload skips the screen.
+        let alreadyOpen = false
+        try {
+          alreadyOpen = sessionStorage.getItem('app-open') === 'yes'
+        } catch {}
+        if (alreadyOpen) splash.hidden = true
+        else show()
+
+        const started = new Promise((resolve) => {
+          requestAnimationFrame((time) => {
+            firstFrame = time
+            resolve()
+          })
+        })
+        const timer = setTimeout(() => {
+          showProblem(
+            'This is taking longer than usual. Close any other windows that have this app open, and check your connection if this is your first visit. Your saved data has not been changed.',
+          )
+        }, 5000)
+
+        const fail = () => {
+          clearTimeout(timer)
+          showProblem(
+            'The app could not load. If you are using a private window, try a normal one. Your saved data has not been changed.',
+          )
+        }
+        const onError = (event) => {
+          if (event.target === window || event.target.tagName === 'SCRIPT') fail()
+        }
+        window.addEventListener('error', onError, true)
+
+        async function done() {
+          if (finished) return
+          finished = true
+          clearTimeout(timer)
+          window.removeEventListener('error', onError, true)
+          try {
+            sessionStorage.setItem('app-open', 'yes')
+          } catch {}
+          if (!splash.hidden) {
+            // At least 1 second from when it was first drawn, so the curve can finish.
+            await started
+            await new Promise((r) => setTimeout(r, firstFrame + 1000 - performance.now()))
+            splash.classList.add('leaving')
+          }
+          page.classList.remove('splashing')
+          themes.forEach((meta, i) => (meta.content = colours[i]))
+          setTimeout(() => splash.remove(), 350)
+        }
+
+        get('splash-retry').addEventListener('click', () => location.reload())
+        window.splash = { done, fail }
+      })()
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

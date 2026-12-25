@@ -49,6 +49,12 @@ export function App() {
     }
   }, [refresh])
 
+  // Tells the loading screen in index.html how the first load went.
+  useEffect(() => {
+    if (failed) window.splash?.fail()
+    else if (data) void window.splash?.done()
+  }, [data, failed])
+
   return (
     <>
       <main>

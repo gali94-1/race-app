@@ -38,9 +38,29 @@ function offline(): Plugin {
   }
 }
 
+/**
+ * Moves the stylesheet link below the loading screen. In the <head> it would
+ * hold back the first paint, loading screen included, until it had downloaded.
+ */
+function stylesAfterSplash(): Plugin {
+  return {
+    name: 'styles-after-splash',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html) {
+        const link = /\n\s*<link rel="stylesheet"[^>]*>/
+        const found = html.match(link)?.[0]
+        if (!found) throw new Error('No stylesheet link found in index.html')
+        return html.replace(link, '').replace('\n    <div id="root">', () => `${found}\n    <div id="root">`)
+      },
+    },
+  }
+}
+
 export default defineConfig({
   base: BASE,
-  plugins: [react(), offline()],
+  plugins: [react(), stylesAfterSplash(), offline()],
   server: {
     // Only this computer can open the app.
     host: 'localhost',
