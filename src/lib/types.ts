@@ -59,6 +59,9 @@ export interface Plan {
   easyPace: string
   racePace: string
   weeks: PlanWeek[]
+  /** The answers a created plan was built from. 0 is Monday. */
+  days?: number[]
+  longDay?: number
 }
 
 export type RaceType = '5k' | '10k' | 'half' | 'marathon' | 'custom'

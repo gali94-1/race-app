@@ -91,9 +91,24 @@ export function saveRecords(changed: SessionRecord[]): Promise<void> {
   })
 }
 
-export function saveRaces(changed: Race[]): Promise<void> {
-  return transact('readwrite', ({ races }) => {
+/** Saves races, along with any session records that change with them. */
+export function saveRaces(changed: Race[], changedRecords: SessionRecord[] = []): Promise<void> {
+  return transact('readwrite', ({ races, records }) => {
     for (const race of changed) races.put(race)
+    for (const record of changedRecords) records.put(record)
+    return () => undefined
+  })
+}
+
+/** Every record whose key starts with this race's id. */
+const recordsOf = (raceId: string) => IDBKeyRange.bound([raceId], [raceId, []])
+
+/** Saves a new plan. `kept` is every record this race still has. */
+export function savePlan(changed: Race[], raceId: string, kept: SessionRecord[]): Promise<void> {
+  return transact('readwrite', ({ races, records }) => {
+    for (const race of changed) races.put(race)
+    records.delete(recordsOf(raceId))
+    for (const record of kept) records.put(record)
     return () => undefined
   })
 }
@@ -102,8 +117,7 @@ export function saveRaces(changed: Race[]): Promise<void> {
 export function deleteRace(id: string): Promise<void> {
   return transact('readwrite', ({ races, records, plan }) => {
     races.delete(id)
-    // Every record whose key starts with this race's id.
-    records.delete(IDBKeyRange.bound([id], [id, []]))
+    records.delete(recordsOf(id))
     if (id === FIRST_RACE.id) plan.clear()
     const left: IDBRequest<Race[]> = races.getAll()
     left.onsuccess = () => {

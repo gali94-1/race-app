@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { formatWeekday } from './lib/format.ts'
 import {
-  checkMove, fromDay, saveNotes, setStatus, type MoveWarnings, type Session,
+  checkMove, fromDay, originalDate, saveNotes, setStatus, type MoveWarnings, type Session,
 } from './lib/plan.ts'
 import type { Race, SessionRecord } from './lib/types.ts'
 
@@ -31,7 +31,7 @@ export function SessionRow(props: {
     : ''
   const details = [
     session.optional && 'Optional',
-    record.date !== session.id && `Moved from ${day(session.id)}`,
+    record.date !== originalDate(session.id) && `Moved from ${day(originalDate(session.id))}`,
     status === 'done' && record.effort !== null && `Effort ${record.effort}`,
     status !== 'planned' && record.pain && 'Pain',
   ].filter(Boolean)

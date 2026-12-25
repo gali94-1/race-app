@@ -48,7 +48,8 @@ export function RaceForm(props: {
         Cancel
       </a>
       <h2 className="race-name">{race ? `Edit ${race.name}` : 'Add a race'}</h2>
-      {race?.plan && <p className="note">Your planned sessions stay exactly as they are.</p>}
+      {race?.plan && <p className="note">Your sessions stay as they are until you choose to rebuild them. If you change the date, the race
+          itself moves with it.</p>}
 
       <label className="field">
         <span>Name</span>
@@ -131,7 +132,7 @@ export function RaceForm(props: {
         </p>
       )}
       <div className="actions">
-        <button className="button">{race ? 'Save changes' : 'Add race'}</button>
+        <button className="button">{race ? 'Save changes' : 'Next'}</button>
       </div>
     </form>
   )

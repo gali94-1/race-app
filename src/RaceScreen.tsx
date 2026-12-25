@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { saveRecords } from './lib/db.ts'
-import { formatDate, formatDuration, formatPace, formatWeekday } from './lib/format.ts'
+import { formatDate, formatDuration, formatPace, formatShortDate, formatWeekday } from './lib/format.ts'
 import {
   addDays,
   buildSessions,
@@ -16,8 +16,9 @@ import {
   toDay,
   type Session,
 } from './lib/plan.ts'
+import { mondayOf } from './lib/planner.ts'
 import { describeDistance, describeTarget } from './lib/races.ts'
-import type { Race, Run, SessionRecord } from './lib/types.ts'
+import type { PlanWeek, Race, Run, SessionRecord } from './lib/types.ts'
 import { SessionRow } from './SessionRow.tsx'
 
 const describeRun = (run: Run) =>
@@ -40,6 +41,7 @@ export function RaceScreen(props: {
   records: SessionRecord[]
   now: Date
   onSaved: () => Promise<void>
+  canPlan: boolean
   onMakeActive: () => void
   onDelete: () => void
 }) {
@@ -65,6 +67,22 @@ export function RaceScreen(props: {
   const next = nextSessions(sessions, today)
   const daysLeft = daysBetween(today, race.date)
   const pain = currentPain(sessions)
+
+  // A session can be moved into a week the plan has no sessions for.
+  const planWeeks = plan?.weeks ?? []
+  const extraMondays = sessions
+    .map((s) => mondayOf(s.record.date))
+    .filter((monday, i, all) => all.indexOf(monday) === i && !planWeeks.some((w) => w.monday === monday))
+  const weeks: PlanWeek[] = [
+    ...planWeeks,
+    ...extraMondays.map((monday): PlanWeek => ({
+      name: `Week of ${formatShortDate(fromDay(monday))}`,
+      monday,
+      sessions: [],
+    })),
+  ]
+    .filter((w) => w.rest || sessions.some((s) => mondayOf(s.record.date) === w.monday))
+    .sort((a, b) => a.monday.localeCompare(b.monday))
 
   async function save(...records: SessionRecord[]) {
     try {
@@ -140,7 +158,18 @@ export function RaceScreen(props: {
       {!plan && (
         <section className="panel">
           <h2>No training plan yet</h2>
-          <p>This race has no sessions.</p>
+          {props.canPlan ? (
+            <>
+              <p>Answer a few questions to make one. You can check it before it is saved.</p>
+              <div className="actions">
+                <a className="button" href={`#/plan/${race.id}/create`}>
+                  Make a plan
+                </a>
+              </div>
+            </>
+          ) : (
+            <p>The app makes plans for upcoming races of up to marathon distance.</p>
+          )}
         </section>
       )}
 
@@ -170,31 +199,26 @@ export function RaceScreen(props: {
           <dl className="paces">
             <div>
               <dt>Easy pace</dt>
-              <dd>{plan.easyPace} min/km</dd>
+              <dd>{plan.easyPace ? `${plan.easyPace} min/km` : 'Easy enough to talk'}</dd>
             </div>
-            <div>
-              <dt>Race pace</dt>
-              <dd>{plan.racePace} min/km</dd>
-            </div>
+            {plan.racePace && (
+              <div>
+                <dt>Race pace</dt>
+                <dd>{plan.racePace} min/km</dd>
+              </div>
+            )}
           </dl>
         </section>
       )}
 
       {race.active && (
-        <div
-          className="prompts"
-          id="advice"
-          tabIndex={-1}
-          aria-label="Advice and suggestions"
-          role="group"
-        >
+        <div className="prompts" id="advice" tabIndex={-1} aria-label="Advice and suggestions" role="group">
           {pain && (
             <section className="panel warn">
               <h2>Don't run through pain</h2>
               <p>
-                You recorded pain on {formatWeekday(fromDay(pain.record.date))}. Rest until it has
-                gone. If it is severe, does not settle or comes back, see a doctor or
-                physiotherapist.
+                You recorded pain on {formatWeekday(fromDay(pain.record.date))}. Rest until it has gone. If it
+                is severe, does not settle or comes back, see a doctor or physiotherapist.
               </p>
               <p>This stays here until you record a later session without pain.</p>
             </section>
@@ -267,12 +291,10 @@ export function RaceScreen(props: {
         </div>
       )}
 
-      {plan?.weeks.map((week) => {
+      {weeks.map((week) => {
         const sunday = addDays(week.monday, 6)
         // Sessions appear in the week they are on now, not the one they came from.
-        const inWeek = sessions.filter(
-          (s) => s.record.date >= week.monday && s.record.date <= sunday,
-        )
+        const inWeek = sessions.filter((s) => s.record.date >= week.monday && s.record.date <= sunday)
         const { rest } = week
         const showRest = rest && !inWeek.some((s) => s.record.date === rest.date)
         const rows = [
@@ -309,7 +331,7 @@ export function RaceScreen(props: {
         ].sort((a, b) => a.date.localeCompare(b.date))
 
         return (
-          <section className="plan-week" key={week.name}>
+          <section className="plan-week" key={week.monday}>
             <h3>{week.name}</h3>
             <ul>{rows.map((r) => r.row)}</ul>
           </section>
@@ -321,8 +343,8 @@ export function RaceScreen(props: {
         {confirmDelete ? (
           <div className="panel warn" role="alert">
             <p>
-              Delete {race.name}? This removes the race, its {sessions.length} sessions and
-              everything you recorded in them. It cannot be undone.
+              Delete {race.name}? This removes the race, its {sessions.length} sessions and everything you
+              recorded in them. It cannot be undone.
             </p>
             <p>Your imported runs and other races are kept.</p>
             <div className="actions">
@@ -339,6 +361,11 @@ export function RaceScreen(props: {
             <a className="button secondary" href={`#/plan/${race.id}/edit`}>
               Edit race
             </a>
+            {plan && props.canPlan && (
+              <a className="button secondary" href={`#/plan/${race.id}/create`}>
+                Rebuild plan
+              </a>
+            )}
             <button className="button secondary" onClick={() => setConfirmDelete(true)}>
               Delete race
             </button>

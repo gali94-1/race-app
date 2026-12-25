@@ -49,6 +49,11 @@ ride, so you should see "12 runs found". The newest 10 are on the Runs screen.
 - Each race has its own plan. One race is active, and the others are paused.
 - The original Half Marathon plan is kept in `src/lib/firstRace.ts`, because older
   data and backups need it. Do not edit it.
+- New plans are made from fixed rules in `src/lib/planner.ts`, with no AI service.
+  Your answers about health are not saved.
+- Weekly distance grows by at most 10% or 3 km, whichever is greater, and the long
+  run by at most 2 km. Both are compared with the last normal week, not a lighter one.
+- Rebuilding a plan changes only future sessions, and shows you the changes first.
 - Missed distance is never added to a later session.
 - Moves, skips and matched runs only happen when you press a button.
 - "Running days" means sessions in the plan that are not skipped. Other runs you

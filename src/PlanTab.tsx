@@ -1,12 +1,20 @@
 import { useState } from 'react'
-import { deleteRace, saveRaces } from './lib/db.ts'
+import { deleteRace, savePlan, saveRaces } from './lib/db.ts'
 import { formatDate } from './lib/format.ts'
-import { daysBetween, fromDay, toDay } from './lib/plan.ts'
+import { buildSessions, daysBetween, fromDay, toDay } from './lib/plan.ts'
+import { MAX_PLAN_KM } from './lib/planner.ts'
 import {
-  answerOverlap, byDate, describeDistance, describeTarget, overlappingRace, putRace, setActive,
+  answerOverlap,
+  byDate,
+  describeDistance,
+  describeTarget,
+  overlappingRace,
+  putRace,
+  setActive,
 } from './lib/races.ts'
 import type { Race, Saved } from './lib/types.ts'
 import { OverlapForm } from './OverlapForm.tsx'
+import { PlanWizard } from './PlanWizard.tsx'
 import { RaceForm } from './RaceForm.tsx'
 import { RaceScreen } from './RaceScreen.tsx'
 
@@ -14,18 +22,16 @@ const go = (path = '') => {
   window.location.hash = `#/plan${path}`
 }
 
+/** A plan needs a race that is still to come, up to marathon distance. */
+const canPlan = (race: Race, today: string) => race.date > today && race.distanceKm <= MAX_PLAN_KM
+
 /** Chooses between the race list and the screens for one race, using the address. */
-export function PlanTab(props: {
-  saved: Saved
-  now: Date
-  hash: string
-  onSaved: () => Promise<void>
-}) {
+export function PlanTab(props: { saved: Saved; now: Date; hash: string; onSaved: () => Promise<void> }) {
   const { saved, now, onSaved } = props
   const { races } = saved
   const [failed, setFailed] = useState(false)
   const today = toDay(now)
-  const [, , id, action] = props.hash.split('/')
+  const [, , id, action, afterChoice] = props.hash.split('/')
   const race = races.find((r) => r.id === id)
 
   /** Saves a change, then moves on. If saving fails, stays here and says so. */
@@ -44,12 +50,39 @@ export function PlanTab(props: {
     const updated = putRace(races, edited, today)
     const isNewDate = race?.date !== edited.date
     const ask = isNewDate && overlappingRace(edited, updated, today)
-    void save(() => saveRaces(updated), () => go(`/${edited.id}${ask ? '/choose' : ''}`))
+    const isChanged =
+      race !== undefined &&
+      (isNewDate || race.distanceKm !== edited.distanceKm || race.targetSec !== edited.targetSec)
+
+    // After saving: the overlap question if needed, then making or changing the plan.
+    const step = edited.plan
+      ? isChanged && canPlan(edited, today)
+        ? 'changed'
+        : ''
+      : canPlan(edited, today)
+        ? 'create'
+        : ''
+    const path = [edited.id, ask && 'choose', step].filter(Boolean).join('/')
+
+    // The race itself always follows its date. Other sessions wait for you to decide.
+    const raceDay = buildSessions(edited, saved.records).find((s) => s.kind === 'race')
+    const moved =
+      raceDay && isNewDate && raceDay.record.status === 'planned'
+        ? [{ ...raceDay.record, date: edited.date }]
+        : []
+    void save(
+      () => saveRaces(updated, moved),
+      () => go(`/${path}`),
+    )
   }
 
   function makeActive(chosen: Race) {
     if (overlappingRace(chosen, races, today)?.active) go(`/${chosen.id}/choose`)
-    else void save(() => saveRaces(setActive(races, chosen.id)), () => {})
+    else
+      void save(
+        () => saveRaces(setActive(races, chosen.id)),
+        () => {},
+      )
   }
 
   const other = race && overlappingRace(race, races, today)
@@ -75,7 +108,39 @@ export function PlanTab(props: {
           onAnswer={(activeId, asTraining) =>
             save(
               () => saveRaces(answerOverlap(races, race, other, activeId, asTraining)),
-              () => go(`/${race.id}`),
+              () => go(`/${[race.id, afterChoice].filter(Boolean).join('/')}`),
+            )
+          }
+        />
+      ) : action === 'changed' && race.plan ? (
+        <section>
+          <h2 className="race-name">Change the plan too?</h2>
+          <p>
+            Your race details are saved. Your sessions were planned for the old details, and they have not
+            changed.
+          </p>
+          <div className="actions stacked">
+            <a className="button" href={`#/plan/${race.id}`}>
+              Keep my sessions
+            </a>
+            <a className="button secondary" href={`#/plan/${race.id}/create`}>
+              Rebuild future sessions
+            </a>
+          </div>
+          <p className="note">
+            Rebuilding shows you every change first. Past and recorded sessions are always kept.
+          </p>
+        </section>
+      ) : action === 'create' && canPlan(race, today) ? (
+        <PlanWizard
+          key={race.id}
+          race={race}
+          saved={saved}
+          now={now}
+          onSave={(planned, kept) =>
+            save(
+              () => savePlan(putRace(races, planned, today), planned.id, kept),
+              () => go(`/${planned.id}`),
             )
           }
         />
@@ -87,6 +152,7 @@ export function PlanTab(props: {
           runs={saved.runs}
           records={saved.records}
           now={now}
+          canPlan={canPlan(race, today)}
           onSaved={onSaved}
           onMakeActive={() => makeActive(race)}
           onDelete={() => save(() => deleteRace(race.id), go)}

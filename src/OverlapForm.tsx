@@ -57,7 +57,7 @@ export function OverlapForm(props: {
               Make {earlier.name} a training run for {later.name}
             </label>
           </div>
-          <p className="note">This does not change any sessions in either plan.</p>
+          <p className="note">A new plan for {later.name} will use it. Existing plans do not change.</p>
         </fieldset>
       )}
 

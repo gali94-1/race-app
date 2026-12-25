@@ -37,9 +37,12 @@ export function daysBetween(from: string, to: string): number {
 
 // ---------- Sessions ----------
 
+/** An id is the session's date in the plan, plus "#2" if a kept session already has that id. */
+export const originalDate = (id: string) => id.slice(0, 10)
+
 export function blankRecord(raceId: string, id: string): SessionRecord {
   return {
-    raceId, id, date: id, status: 'planned', effort: null, pain: null, notes: '',
+    raceId, id, date: originalDate(id), status: 'planned', effort: null, pain: null, notes: '',
     runId: null, rejectedRunIds: [], skipAnswered: false,
   }
 }

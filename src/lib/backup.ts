@@ -24,6 +24,9 @@ const isNumberOrNull = (v: unknown) => v === null || isNumber(v)
 const isDay = (v: unknown) =>
   typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) && !Number.isNaN(Date.parse(v))
 
+const isSessionId = (v: unknown) =>
+  typeof v === 'string' && /^.{10}(#\d+)?$/.test(v) && isDay(v.slice(0, 10))
+
 const isRun = (v: unknown): v is Run =>
   isObject(v) &&
   typeof v.id === 'string' &&
@@ -34,7 +37,7 @@ const isRun = (v: unknown): v is Run =>
 
 const isOldRecord = (v: unknown): v is OldRecord =>
   isObject(v) &&
-  isDay(v.id) &&
+  isSessionId(v.id) &&
   isDay(v.date) &&
   ['planned', 'done', 'skipped'].includes(v.status as string) &&
   (v.effort === null || (Number.isInteger(v.effort) && Number(v.effort) >= 1 && Number(v.effort) <= 10)) &&
@@ -54,7 +57,7 @@ const isListOf = <T>(v: unknown, check: (item: unknown) => item is T): v is T[] 
 
 const isSession = (v: unknown): v is PlannedSession =>
   isObject(v) &&
-  isDay(v.id) &&
+  isSessionId(v.id) &&
   typeof v.text === 'string' &&
   isPositive(v.km) &&
   ['easy', 'pace', 'race'].includes(v.kind as string) &&
@@ -67,12 +70,16 @@ const isWeek = (v: unknown): v is PlanWeek =>
   (v.rest === undefined || (isObject(v.rest) && isDay(v.rest.date) && typeof v.rest.text === 'string')) &&
   isListOf(v.sessions, isSession)
 
+const isWeekday = (v: unknown) => Number.isInteger(v) && Number(v) >= 0 && Number(v) <= 6
+
 const isPlan = (v: unknown): v is Plan =>
   isObject(v) &&
   isDay(v.start) &&
   typeof v.easyPace === 'string' &&
   typeof v.racePace === 'string' &&
-  isListOf(v.weeks, isWeek)
+  isListOf(v.weeks, isWeek) &&
+  (v.days === undefined || (Array.isArray(v.days) && v.days.every(isWeekday))) &&
+  (v.longDay === undefined || isWeekday(v.longDay))
 
 const isRace = (v: unknown): v is Race =>
   isObject(v) &&
