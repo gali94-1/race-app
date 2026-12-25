@@ -9,7 +9,7 @@ Open a terminal in this folder and run:
 
     npm.cmd run dev
 
-Then open http://localhost:5173/half-marathon/. Leave the terminal open while you use the app,
+Then open http://localhost:5173/race-app/. Leave the terminal open while you use the app,
 and press Ctrl+C in it to stop.
 
 ## Put it on an iPhone

@@ -5,7 +5,7 @@ import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 
 /** Must match the GitHub repository name: https://<user>.github.io/<repository>/ */
-const BASE = '/half-marathon/'
+const BASE = '/race-app/'
 
 /** After a build, writes sw.js with the list of files to keep for offline use. */
 function offline(): Plugin {
