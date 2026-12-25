@@ -1,6 +1,6 @@
-# My runs
+# Awood
 
-A private running app. It reads an Apple Health export in your browser and keeps
+A private app for running and for training for races. It reads an Apple Health export in your browser and keeps
 only your running workouts, on this device.
 
 ## Start the app
@@ -44,18 +44,20 @@ ride, so you should see "12 runs found". The newest 10 are on the Runs screen.
 - A run with no recorded distance counts as a run, but is left out of distance
   and pace. The dashboard says when this happens.
 
-## The plan
+## Races and plans
 
-- The sessions are written in `src/lib/plan.ts`. The app never changes their
-  wording or distance, and missed distance is never added to a later session.
+- Each race has its own plan. One race is active, and the others are paused.
+- The original Half Marathon plan is kept in `src/lib/firstRace.ts`, because older
+  data and backups need it. Do not edit it.
+- Missed distance is never added to a later session.
 - Moves, skips and matched runs only happen when you press a button.
 - "Running days" means sessions in the plan that are not skipped. Other runs you
   import are not counted.
 
 ## Backup and restore
 
-On the Data screen, **Save backup** downloads one file with your runs and plan
-entries. **Restore** replaces everything in the app with that file, after asking.
+On the Data screen, **Save backup** downloads one file with your runs, races and
+plan entries. **Restore** replaces everything in the app with that file, after asking.
 Keep backups out of public places: they contain health data.
 
 ## Other commands

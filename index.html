@@ -8,7 +8,7 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-title" content="My runs" />
+    <meta name="apple-mobile-web-app-title" content="Awood" />
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#111715" media="(prefers-color-scheme: dark)" />
     <!-- Plain green pictures iPhones show for the moment before this page appears. -->
@@ -25,7 +25,7 @@
     <link rel="apple-touch-startup-image" href="/startup/1206x2622.png" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
     <link rel="apple-touch-startup-image" href="/startup/1320x2868.png" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
     <link rel="apple-touch-startup-image" href="/startup/1260x2736.png" media="(device-width: 420px) and (device-height: 912px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
-    <title>My runs</title>
+    <title>Awood</title>
     <style>
       /* Loading screen. It is here, not in styles.css, so it appears straight away. */
       html.splashing { background: #17604a; }
@@ -50,7 +50,7 @@
       #splash[hidden], #splash [hidden] { display: none; }
       #splash svg { flex: none; width: 10rem; margin-bottom: 1.5rem; }
       #splash path { stroke-dasharray: 1 2; animation: draw 0.9s ease-in-out both; }
-      #splash p { max-width: 22rem; margin: 0; }
+      #splash p { max-width: 22rem; margin: 0; overflow-wrap: anywhere; }
       #splash .name { font-size: 1.5rem; font-weight: 600; }
       #splash button {
         min-height: 3rem;
@@ -78,13 +78,13 @@
       <svg viewBox="4 9 24 14" aria-hidden="true">
         <path d="M6 21c5 0 5-10 10-10s5 10 10 10" pathLength="1" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" />
       </svg>
-      <p class="name">Personal race app</p>
+      <p class="name">Awood</p>
       <p id="splash-countdown"></p>
       <div id="splash-problem" role="alert"></div>
       <button id="splash-retry" type="button" hidden>Try again</button>
     </div>
     <script>
-      // Runs before the app loads. The app calls splash.done() or splash.fail().
+      // Runs before the app loads. The app calls the functions in window.splash.
       ;(() => {
         const get = (id) => document.getElementById(id)
         const splash = get('splash')
@@ -109,13 +109,31 @@
           get('splash-retry').hidden = false
         }
 
-        const now = new Date()
-        const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
-        const days = (Date.UTC(2027, 0, 31) - today) / 86400000
-        get('splash-countdown').textContent =
-          days > 0 ? `${days} ${days === 1 ? 'day' : 'days'} until 31 January 2027`
-          : days === 0 ? 'Race day!'
-          : ''
+        // The database opens too slowly for this screen, so the active race's name and
+        // date are also kept here, where they can be read at once.
+        const RACE = 'awood-active-race'
+
+        function countDown(race) {
+          const now = new Date()
+          const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
+          const days = race ? (Date.parse(race.date) - today) / 86400000 : -1
+          get('splash-countdown').textContent =
+            days > 0 ? `${days} ${days === 1 ? 'day' : 'days'} until ${race.name}`
+            : days === 0 ? 'Race day!'
+            : ''
+        }
+
+        function setRace(race) {
+          try {
+            if (race) localStorage.setItem(RACE, JSON.stringify(race))
+            else localStorage.removeItem(RACE)
+          } catch {}
+          if (splash.isConnected) countDown(race)
+        }
+
+        try {
+          countDown(JSON.parse(localStorage.getItem(RACE)))
+        } catch {}
 
         // This note lasts until the app is fully closed, so a reload skips the screen.
         let alreadyOpen = false
@@ -168,7 +186,7 @@
         }
 
         get('splash-retry').addEventListener('click', () => location.reload())
-        window.splash = { done, fail }
+        window.splash = { setRace, done, fail }
       })()
     </script>
     <div id="root"></div>

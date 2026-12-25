@@ -1,36 +1,62 @@
-import type { Run, SessionRecord } from './types.ts'
+import { FIRST_RACE, upgradeOldPlan, type OldRecord } from './firstRace.ts'
+import { cleanLinks } from './races.ts'
+import type { Race, Run, Saved, SessionRecord } from './types.ts'
 
-/* All saved data lives here, in the browser's own database on this device. */
+/*
+ * All saved data lives here, in the browser's own database on this device.
+ *
+ * The name is the app's original one. Changing it would leave saved data behind.
+ */
+const NAME = 'running-app'
 
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open('running-app', 2)
+    const request = indexedDB.open(NAME, 3)
+    // An upgrade is all or nothing: if any step fails, the database stays as it was.
     request.onupgradeneeded = (event) => {
       const db = request.result
-      // Each step adds to what is there, so existing data is kept.
+      const tx = request.transaction!
       if (event.oldVersion < 1) {
         db.createObjectStore('runs', { keyPath: 'id' }).createIndex('start', 'start')
       }
+      // The original single plan. Since version 3 it is only an untouched safety copy.
       if (event.oldVersion < 2) db.createObjectStore('plan', { keyPath: 'id' })
+      if (event.oldVersion < 3) {
+        const races = db.createObjectStore('races', { keyPath: 'id' })
+        const records = db.createObjectStore('records', { keyPath: ['raceId', 'id'] })
+        // Someone opening the app for the first time starts with no races.
+        if (event.oldVersion > 0) {
+          const old: IDBRequest<OldRecord[]> = tx.objectStore('plan').getAll()
+          old.onsuccess = () => {
+            const upgraded = upgradeOldPlan(old.result)
+            for (const race of upgraded.races) races.put(race)
+            for (const record of upgraded.records) records.put(record)
+          }
+        }
+      }
     }
     request.onsuccess = () => resolve(request.result)
     request.onerror = () => reject(request.error)
   })
 }
 
+type Stores = Record<'runs' | 'plan' | 'races' | 'records', IDBObjectStore>
+
 /**
  * Does some work in one transaction: either all of it is saved or none of it.
  * `work` returns a function that gives the result once everything is finished.
  */
-async function transact<T>(
-  mode: IDBTransactionMode,
-  work: (runs: IDBObjectStore, plan: IDBObjectStore) => () => T,
-): Promise<T> {
+async function transact<T>(mode: IDBTransactionMode, work: (stores: Stores) => () => T): Promise<T> {
   const db = await open()
   try {
     return await new Promise<T>((resolve, reject) => {
-      const tx = db.transaction(['runs', 'plan'], mode)
-      const result = work(tx.objectStore('runs'), tx.objectStore('plan'))
+      const tx = db.transaction(['runs', 'plan', 'races', 'records'], mode)
+      const result = work({
+        runs: tx.objectStore('runs'),
+        plan: tx.objectStore('plan'),
+        races: tx.objectStore('races'),
+        records: tx.objectStore('records'),
+      })
       tx.oncomplete = () => resolve(result())
       tx.onabort = () => reject(tx.error)
     })
@@ -41,7 +67,7 @@ async function transact<T>(
 
 /** Saves imported runs. Returns how many were new. */
 export function saveRuns(imported: Run[]): Promise<number> {
-  return transact('readwrite', (runs) => {
+  return transact('readwrite', ({ runs }) => {
     const before = runs.count()
     for (const run of imported) runs.put(run)
     const after = runs.count()
@@ -49,34 +75,51 @@ export function saveRuns(imported: Run[]): Promise<number> {
   })
 }
 
-export interface Saved {
-  /** Oldest first. */
-  runs: Run[]
-  plan: SessionRecord[]
-}
-
 export function loadAll(): Promise<Saved> {
-  return transact('readonly', (runs, plan) => {
-    const allRuns: IDBRequest<Run[]> = runs.index('start').getAll()
-    const allPlan: IDBRequest<SessionRecord[]> = plan.getAll()
-    return () => ({ runs: allRuns.result, plan: allPlan.result })
+  return transact('readonly', (stores) => {
+    const runs: IDBRequest<Run[]> = stores.runs.index('start').getAll()
+    const races: IDBRequest<Race[]> = stores.races.getAll()
+    const records: IDBRequest<SessionRecord[]> = stores.records.getAll()
+    return () => ({ runs: runs.result, races: races.result, records: records.result })
   })
 }
 
-export function savePlan(records: SessionRecord[]): Promise<void> {
-  return transact('readwrite', (_, plan) => {
-    for (const record of records) plan.put(record)
+export function saveRecords(changed: SessionRecord[]): Promise<void> {
+  return transact('readwrite', ({ records }) => {
+    for (const record of changed) records.put(record)
+    return () => undefined
+  })
+}
+
+export function saveRaces(changed: Race[]): Promise<void> {
+  return transact('readwrite', ({ races }) => {
+    for (const race of changed) races.put(race)
+    return () => undefined
+  })
+}
+
+/** Deletes one race with its plan and records. Imported runs are never touched. */
+export function deleteRace(id: string): Promise<void> {
+  return transact('readwrite', ({ races, records, plan }) => {
+    races.delete(id)
+    // Every record whose key starts with this race's id.
+    records.delete(IDBKeyRange.bound([id], [id, []]))
+    if (id === FIRST_RACE.id) plan.clear()
+    const left: IDBRequest<Race[]> = races.getAll()
+    left.onsuccess = () => {
+      for (const race of cleanLinks(left.result)) races.put(race)
+    }
     return () => undefined
   })
 }
 
 /** Replaces everything in the app with the contents of a backup. */
 export function restoreAll(saved: Saved): Promise<void> {
-  return transact('readwrite', (runs, plan) => {
-    runs.clear()
-    plan.clear()
+  return transact('readwrite', ({ runs, plan, races, records }) => {
+    for (const store of [runs, plan, races, records]) store.clear()
     for (const run of saved.runs) runs.put(run)
-    for (const record of saved.plan) plan.put(record)
+    for (const race of saved.races) races.put(race)
+    for (const record of saved.records) records.put(record)
     return () => undefined
   })
 }

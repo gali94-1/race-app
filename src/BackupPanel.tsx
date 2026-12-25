@@ -1,12 +1,13 @@
 import { useState, type ChangeEvent } from 'react'
 import { BackupError, makeBackup, parseBackup, type Backup } from './lib/backup.ts'
-import { restoreAll, type Saved } from './lib/db.ts'
+import { restoreAll } from './lib/db.ts'
 import { formatDate, formatTime } from './lib/format.ts'
 import { toDay } from './lib/plan.ts'
+import type { Saved } from './lib/types.ts'
 
 const count = (n: number, one: string, many: string) => `${n.toLocaleString()} ${n === 1 ? one : many}`
-const contents = ({ runs, plan }: Saved) =>
-  `${count(runs.length, 'run', 'runs')} and ${count(plan.length, 'plan entry', 'plan entries')}`
+const contents = ({ runs, races, records }: Saved) =>
+  `${count(runs.length, 'run', 'runs')}, ${count(races.length, 'race', 'races')} and ${count(records.length, 'plan entry', 'plan entries')}`
 
 export function BackupPanel({ saved, onRestored }: { saved: Saved; onRestored: () => Promise<void> }) {
   const [waiting, setWaiting] = useState<Backup | null>(null)
@@ -14,8 +15,8 @@ export function BackupPanel({ saved, onRestored }: { saved: Saved; onRestored: (
 
   async function save() {
     const now = new Date()
-    const text = JSON.stringify(makeBackup(saved.runs, saved.plan, now))
-    const name = `running-app-backup-${toDay(now)}.json`
+    const text = JSON.stringify(makeBackup(saved, now))
+    const name = `awood-backup-${toDay(now)}.json`
     const file = new File([text], name, { type: 'application/json' })
 
     // Home screen apps on iPhone cannot download reliably, so use the Share sheet.
@@ -73,7 +74,7 @@ export function BackupPanel({ saved, onRestored }: { saved: Saved; onRestored: (
     <section className="panel" aria-labelledby="backup-title">
       <h2 id="backup-title">Backup and restore</h2>
       <p className="note">
-        A backup is one file with your runs and everything you recorded in the plan. It is private
+        A backup is one file with your runs, races and everything you recorded in your plans. It is private
         health data, so keep it somewhere safe.
       </p>
       <div className="actions">

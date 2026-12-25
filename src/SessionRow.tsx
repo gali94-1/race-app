@@ -1,13 +1,14 @@
 import { useState, type FormEvent } from 'react'
 import { formatWeekday } from './lib/format.ts'
 import {
-  FIRST_DATE, RACE_DATE, checkMove, fromDay, saveNotes, setStatus, type MoveWarnings, type Session,
+  checkMove, fromDay, saveNotes, setStatus, type MoveWarnings, type Session,
 } from './lib/plan.ts'
-import type { SessionRecord } from './lib/types.ts'
+import type { Race, SessionRecord } from './lib/types.ts'
 
 const day = (date: string) => formatWeekday(fromDay(date))
 
 export function SessionRow(props: {
+  race: Race
   session: Session
   sessions: Session[]
   today: string
@@ -59,7 +60,7 @@ export function SessionRow(props: {
               </button>
             </div>
             {session.kind !== 'race' && (
-              <MoveForm key={record.date} session={session} sessions={props.sessions} onSave={onSave} />
+              <MoveForm key={record.date} race={props.race} session={session} sessions={props.sessions} onSave={onSave} />
             )}
           </>
         ) : (
@@ -82,11 +83,12 @@ export function SessionRow(props: {
 }
 
 function MoveForm(props: {
+  race: Race
   session: Session
   sessions: Session[]
   onSave: (record: SessionRecord) => Promise<boolean>
 }) {
-  const { session, sessions, onSave } = props
+  const { race, session, sessions, onSave } = props
   const { record } = session
   const [date, setDate] = useState(record.date)
   const [warnings, setWarnings] = useState<MoveWarnings | null>(null)
@@ -107,8 +109,8 @@ function MoveForm(props: {
         <input
           type="date"
           required
-          min={FIRST_DATE}
-          max={RACE_DATE}
+          min={race.plan?.start}
+          max={race.date}
           value={date}
           onChange={(e) => {
             setDate(e.target.value)

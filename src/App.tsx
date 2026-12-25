@@ -2,8 +2,9 @@ import { useCallback, useEffect, useState } from 'react'
 import { BackupPanel } from './BackupPanel.tsx'
 import { Dashboard } from './Dashboard.tsx'
 import { ImportPanel } from './ImportPanel.tsx'
-import { loadAll, type Saved } from './lib/db.ts'
-import { PlanScreen } from './PlanScreen.tsx'
+import { loadAll } from './lib/db.ts'
+import type { Saved } from './lib/types.ts'
+import { PlanTab } from './PlanTab.tsx'
 import { RunList } from './RunList.tsx'
 import { UpdateBanner } from './UpdateBanner.tsx'
 
@@ -14,11 +15,13 @@ const SCREENS = [
   { hash: '#/data', label: 'Data' },
 ]
 
-const currentScreen = () =>
-  SCREENS.find((s) => s.hash === window.location.hash)?.label ?? 'Dashboard'
+/** Plan has screens of its own, such as #/plan/new, which all belong to its tab. */
+const screenFor = (hash: string) =>
+  SCREENS.find((s) => s.hash === hash)?.label ?? (hash.startsWith('#/plan/') ? 'Plan' : 'Dashboard')
 
 export function App() {
-  const [screen, setScreen] = useState(currentScreen)
+  const [hash, setHash] = useState(window.location.hash)
+  const screen = screenFor(hash)
   // `now` is read together with the saved data, so the numbers always match the date.
   const [data, setData] = useState<(Saved & { now: Date }) | null>(null)
   const [failed, setFailed] = useState(false)
@@ -38,7 +41,7 @@ export function App() {
     // Coming back to the app later, perhaps on another day, updates everything.
     const onVisible = () => document.visibilityState === 'visible' && void refresh()
     const onHashChange = () => {
-      setScreen(currentScreen())
+      setHash(window.location.hash)
       window.scrollTo(0, 0)
     }
     document.addEventListener('visibilitychange', onVisible)
@@ -49,16 +52,21 @@ export function App() {
     }
   }, [refresh])
 
-  // Tells the loading screen in index.html how the first load went.
+  // Tells the loading screen in index.html which race to count down to, and how
+  // the first load went.
   useEffect(() => {
     if (failed) window.splash?.fail()
-    else if (data) void window.splash?.done()
+    else if (data) {
+      const active = data.races.find((race) => race.active)
+      window.splash?.setRace(active ? { name: active.name, date: active.date } : null)
+      void window.splash?.done()
+    }
   }, [data, failed])
 
   return (
     <>
       <main>
-        <h1>My runs</h1>
+        <h1>Awood</h1>
         <UpdateBanner />
         {failed && (
           <p className="error" role="alert">
@@ -73,7 +81,7 @@ export function App() {
         </div>
         {!failed && data && screen !== 'Data' && (
           screen === 'Plan' ? (
-            <PlanScreen runs={data.runs} records={data.plan} now={data.now} onSaved={refresh} />
+            <PlanTab saved={data} now={data.now} hash={hash} onSaved={refresh} />
           ) : data.runs.length === 0 ? (
             <section className="empty">
               <h2>No runs yet</h2>

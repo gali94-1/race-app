@@ -42,7 +42,7 @@ export function UpdateBanner() {
   if (!waiting) return null
   return (
     <section className="panel update" role="status">
-      <p>A new version is ready. Your runs and plan will be kept.</p>
+      <p>A new version is ready. Your runs and plans will be kept.</p>
       <div className="actions">
         <button className="button" onClick={() => waiting.postMessage('update')}>
           Update

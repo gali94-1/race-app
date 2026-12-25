@@ -1,89 +1,10 @@
-import type { Run, SessionRecord } from './types.ts'
+import type { PlannedSession, Race, Run, SessionRecord } from './types.ts'
 
 /*
- * The training plan and its rules. The sessions below are fixed: nothing in the
- * app ever changes their wording or distance. Only a SessionRecord (date,
- * status, effort...) can change, so missed distance can never move elsewhere.
+ * The rules for following a plan. A plan's sessions are fixed: nothing here
+ * changes their wording or distance. Only a SessionRecord (date, status,
+ * effort...) can change, so missed distance can never move elsewhere.
  */
-
-export const EASY_PACE = '6:15–6:50'
-export const RACE_PACE = '5:38'
-export const RACE_DATE = '2027-01-31'
-export const FIRST_DATE = '2026-12-25'
-
-type Kind = 'easy' | 'pace' | 'race'
-
-export interface PlannedSession {
-  id: string
-  text: string
-  kind: Kind
-  optional: boolean
-}
-
-export interface PlanWeek {
-  name: string
-  monday: string
-  rest?: { date: string; text: string }
-  sessions: PlannedSession[]
-}
-
-const session = (id: string, text: string, kind: Kind, optional = false): PlannedSession => ({
-  id, text, kind, optional,
-})
-
-export const WEEKS: PlanWeek[] = [
-  {
-    name: 'This weekend',
-    monday: '2026-12-21',
-    rest: { date: '2026-12-26', text: 'Rest' },
-    sessions: [session('2026-12-27', '8 km easy', 'easy')],
-  },
-  {
-    name: 'Week 1',
-    monday: '2026-12-28',
-    sessions: [
-      session('2026-12-30', '4 km easy', 'easy'),
-      session('2027-01-02', '3 km easy', 'easy', true),
-      session('2027-01-03', '12 km easy', 'easy'),
-    ],
-  },
-  {
-    name: 'Week 2',
-    monday: '2027-01-04',
-    sessions: [
-      session('2027-01-06', '5 km, middle 2 km at 5:38', 'pace'),
-      session('2027-01-09', '3 km easy', 'easy', true),
-      session('2027-01-10', '14 km easy', 'easy'),
-    ],
-  },
-  {
-    name: 'Week 3',
-    monday: '2027-01-11',
-    sessions: [
-      session('2027-01-13', '6 km, middle 3 km at 5:38', 'pace'),
-      session('2027-01-16', '3 km easy', 'easy', true),
-      session('2027-01-17', '16 km, last 3 km at 5:38 if comfortable', 'pace'),
-    ],
-  },
-  {
-    name: 'Week 4',
-    monday: '2027-01-18',
-    sessions: [
-      session('2027-01-20', '5 km, middle 2 km at 5:38', 'pace'),
-      session('2027-01-23', '3 km easy', 'easy', true),
-      session('2027-01-24', '10 km easy', 'easy'),
-    ],
-  },
-  {
-    name: 'Race week',
-    monday: '2027-01-25',
-    rest: { date: '2027-01-30', text: 'rest' },
-    sessions: [
-      session('2027-01-27', '4 km, middle 1 km at 5:38', 'pace'),
-      session('2027-01-31', 'race', 'race'),
-    ],
-  },
-]
 
 /** A planned session together with what you have recorded for it. */
 export type Session = PlannedSession & { record: SessionRecord }
@@ -116,18 +37,19 @@ export function daysBetween(from: string, to: string): number {
 
 // ---------- Sessions ----------
 
-export function blankRecord(id: string): SessionRecord {
+export function blankRecord(raceId: string, id: string): SessionRecord {
   return {
-    id, date: id, status: 'planned', effort: null, pain: null, notes: '',
+    raceId, id, date: id, status: 'planned', effort: null, pain: null, notes: '',
     runId: null, rejectedRunIds: [], skipAnswered: false,
   }
 }
 
-/** The whole plan in date order, with your records applied. */
-export function buildSessions(records: SessionRecord[]): Session[] {
-  const byId = new Map(records.map((r) => [r.id, r]))
-  return WEEKS.flatMap((w) => w.sessions)
-    .map((s) => ({ ...s, record: byId.get(s.id) ?? blankRecord(s.id) }))
+/** A race's whole plan in date order, with your records for that race applied. */
+export function buildSessions(race: Race, records: SessionRecord[]): Session[] {
+  const byId = new Map(records.filter((r) => r.raceId === race.id).map((r) => [r.id, r]))
+  return (race.plan?.weeks ?? [])
+    .flatMap((w) => w.sessions)
+    .map((s) => ({ ...s, record: byId.get(s.id) ?? blankRecord(race.id, s.id) }))
     .sort((a, b) => a.record.date.localeCompare(b.record.date))
 }
 

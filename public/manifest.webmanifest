@@ -1,6 +1,6 @@
 {
-  "name": "My runs",
-  "short_name": "My runs",
+  "name": "Awood",
+  "short_name": "Awood",
   "description": "A private running log and training plan. Your data stays on your device.",
   "start_url": "./",
   "scope": "./",

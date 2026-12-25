@@ -170,12 +170,13 @@ a:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outli
 .next-text + .note { margin-top: 0.25rem; }
 .paces { display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; margin: 1rem 0 0; }
 .paces dd { font-weight: 600; }
+.prompts { scroll-margin-top: calc(3.75rem + env(safe-area-inset-top)); }
 .prompts:focus { outline: none; }
 
 .plan-week { margin-top: 2rem; }
 .plan-week h3 { margin: 0 0 0.5rem; font-size: 1.125rem; }
 .plan-week ul { margin: 0; padding: 0; list-style: none; }
-.plan-week li { border-top: 1px solid var(--line); scroll-margin-top: 1rem; }
+.plan-week li { border-top: 1px solid var(--line); scroll-margin-top: calc(4.5rem + env(safe-area-inset-top)); }
 .rest { display: grid; grid-template-columns: 6.5rem 1fr; padding: 0.875rem 0; color: var(--muted); }
 .row {
   display: grid;
@@ -215,3 +216,58 @@ a:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outli
 .choices { display: flex; gap: 2rem; }
 .choices label { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; }
 .choices input { width: 1.25rem; height: 1.25rem; accent-color: var(--accent); }
+
+/* Races */
+/* Stays at the top while a long plan scrolls. */
+.back-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0 -1rem 0.75rem;
+  padding: calc(0.5rem + env(safe-area-inset-top)) 1rem 0.5rem;
+  background: var(--bg);
+}
+.back-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+.back { display: inline-block; padding: 0.5rem 0; color: var(--accent); }
+.race-name { font-size: 1.5rem; line-height: 1.25; overflow-wrap: anywhere; }
+.race-name + .note { margin-bottom: 1rem; }
+.races { margin: 0.75rem 0 1.5rem; padding: 0; list-style: none; }
+.races li { border-top: 1px solid var(--line); }
+.races a {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 1rem;
+  padding: 1rem 0;
+  color: inherit;
+  text-decoration: none;
+}
+.races .name { font-weight: 600; overflow-wrap: anywhere; }
+.races .state { color: var(--muted); }
+.races .state.active { color: var(--accent); font-weight: 600; }
+.races .note { grid-column: 1 / -1; }
+.race-actions { margin-top: 2.5rem; }
+.race-actions h3 { margin: 0; font-size: 1.125rem; }
+.field input:is([type='text'], [type='number']) {
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--muted);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+.choices.stacked { flex-direction: column; gap: 0; }
+.time { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; }
+.time label { color: var(--muted); font-size: 0.875rem; }

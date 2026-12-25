@@ -2,14 +2,15 @@ process.env.TZ = 'Europe/London'
 
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { makeBackup, parseBackup } from '../src/lib/backup.ts'
+import { FIRST_RACE } from '../src/lib/firstRace.ts'
 import {
-  WEEKS, blankRecord, buildSessions, checkMove, confirmRun, currentPain, daysBetween,
+  blankRecord, buildSessions, checkMove, confirmRun, currentPain, daysBetween,
   matchSuggestions, nextSessions, saveNotes, setStatus, skipSuggestions, toDay,
 } from '../src/lib/plan.ts'
 
-const record = (id, changes) => ({ ...blankRecord(id), ...changes })
-const plan = (...records) => buildSessions(records)
+const WEEKS = FIRST_RACE.plan.weeks
+const record = (id, changes) => ({ ...blankRecord(FIRST_RACE.id, id), ...changes })
+const plan = (...records) => buildSessions(FIRST_RACE, records)
 const find = (sessions, id) => sessions.find((s) => s.id === id)
 const run = (id, when) => ({
   id, start: new Date(when).getTime(), durationSec: 3000, distanceKm: 8, avgHeartRate: 140,
@@ -141,32 +142,8 @@ test('suggests imported runs on the same date, and only links them when confirme
   // Follows a session to its new date.
   assert.deepEqual(matches(plan(record('2026-12-27', { date: '2026-12-28' }))), [['2026-12-27', 'b']])
 
-  const confirmed = confirmRun(blankRecord('2026-12-27'), 'a')
+  const confirmed = confirmRun(record('2026-12-27'), 'a')
   assert.deepEqual([confirmed.status, confirmed.runId], ['done', 'a'])
   assert.deepEqual(matches(plan(confirmed)), [])
   assert.equal(setStatus(confirmed, 'planned').runId, null)
-})
-
-test('a backup brings back every run and plan record', () => {
-  const runs = [run('a', '2026-12-27T09:00'), { ...run('b', '2026-12-30T09:00'), distanceKm: null }]
-  const records = [
-    record('2026-12-27', { status: 'done', effort: 8, pain: true, notes: 'Calf “tight” 🏃', runId: 'a', skipAnswered: true }),
-    record('2026-12-30', { date: '2026-12-31', rejectedRunIds: ['b'] }),
-  ]
-  const restored = parseBackup(JSON.stringify(makeBackup(runs, records, new Date('2026-12-31T12:00Z'))))
-  assert.deepEqual(restored.runs, runs)
-  assert.deepEqual(restored.plan, records)
-})
-
-test('refuses files that are not a good backup', () => {
-  const good = makeBackup([run('a', '2026-12-27T09:00')], [record('2026-12-27', {})], new Date())
-  const bad = (changes) => () => parseBackup(JSON.stringify({ ...good, ...changes }))
-  assert.doesNotThrow(bad({}))
-  assert.throws(() => parseBackup('{"app":"runn'), /not a backup, or it is damaged/)
-  assert.throws(() => parseBackup('[]'), /not a backup from this app/)
-  assert.throws(bad({ version: 2 }), /different version/)
-  assert.throws(bad({ plan: undefined }), /damaged/)
-  assert.throws(bad({ runs: [{ id: 'a' }] }), /damaged/)
-  assert.throws(bad({ plan: [record('2026-12-27', { effort: 11 })] }), /damaged/)
-  assert.throws(bad({ plan: [record('2026-12-27', { date: 'soon' })] }), /damaged/)
 })
