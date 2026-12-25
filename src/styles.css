@@ -162,6 +162,7 @@ a:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outli
 .panel:focus { outline: none; }
 .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-top: 1rem; }
 .actions > :only-child { grid-column: 1 / -1; }
+.update { margin: 0 0 1rem; }
 
 /* Plan */
 .countdown strong { font-size: 2.5rem; line-height: 1.1; font-variant-numeric: tabular-nums; }

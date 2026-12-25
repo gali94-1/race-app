@@ -9,8 +9,25 @@ Open a terminal in this folder and run:
 
     npm.cmd run dev
 
-Then open http://localhost:5173. Leave the terminal open while you use the app,
+Then open http://localhost:5173/half-marathon/. Leave the terminal open while you use the app,
 and press Ctrl+C in it to stop.
+
+## Put it on an iPhone
+
+1. Open the published address in Safari.
+2. Tap Share, then Add to Home Screen.
+3. Open it from the new icon **before** adding any data. The home screen app and
+   Safari keep separate data.
+4. On the Data screen, import your export or restore a backup.
+
+After the first opening it works offline. When a new version is published, the app
+shows an Update button. Updating replaces the app's files only, never your data.
+
+## Publishing
+
+Every push to `main` runs `.github/workflows/deploy.yml`, which tests, builds and
+publishes the app to GitHub Pages. `BASE` in `vite.config.ts` must match the
+repository name. The code is public. Your runs and records are not in it.
 
 ## Try it with made-up data
 

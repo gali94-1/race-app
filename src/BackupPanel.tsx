@@ -12,13 +12,31 @@ export function BackupPanel({ saved, onRestored }: { saved: Saved; onRestored: (
   const [waiting, setWaiting] = useState<Backup | null>(null)
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
 
-  function save() {
+  async function save() {
     const now = new Date()
     const text = JSON.stringify(makeBackup(saved.runs, saved.plan, now))
-    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
+    const name = `running-app-backup-${toDay(now)}.json`
+    const file = new File([text], name, { type: 'application/json' })
+
+    // Home screen apps on iPhone cannot download reliably, so use the Share sheet.
+    const isTouch = window.matchMedia('(pointer: coarse)').matches
+    if (isTouch && navigator.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file] })
+        setMessage({ text: `Backup made with ${contents(saved)}. Check it is where you saved it.` })
+      } catch (error) {
+        const cancelled = error instanceof DOMException && error.name === 'AbortError'
+        setMessage(
+          cancelled ? null : { text: 'The backup could not be shared. Please try again.', error: true },
+        )
+      }
+      return
+    }
+
+    const url = URL.createObjectURL(file)
     const link = document.createElement('a')
     link.href = url
-    link.download = `running-app-backup-${toDay(now)}.json`
+    link.download = name
     link.click()
     setTimeout(() => URL.revokeObjectURL(url), 60_000)
     setMessage({ text: `Backup made with ${contents(saved)}. Look in your Downloads folder.` })

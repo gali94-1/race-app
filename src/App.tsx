@@ -5,6 +5,7 @@ import { ImportPanel } from './ImportPanel.tsx'
 import { loadAll, type Saved } from './lib/db.ts'
 import { PlanScreen } from './PlanScreen.tsx'
 import { RunList } from './RunList.tsx'
+import { UpdateBanner } from './UpdateBanner.tsx'
 
 const SCREENS = [
   { hash: '#/', label: 'Dashboard' },
@@ -52,6 +53,7 @@ export function App() {
     <>
       <main>
         <h1>My runs</h1>
+        <UpdateBanner />
         {failed && (
           <p className="error" role="alert">
             Your saved data could not be opened. Private browsing can block storage, so try a normal
