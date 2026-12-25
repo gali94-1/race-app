@@ -258,7 +258,7 @@ a:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outli
 .races .note { grid-column: 1 / -1; }
 .race-actions { margin-top: 2.5rem; }
 .race-actions h3 { margin: 0; font-size: 1.125rem; }
-.field input:is([type='text'], [type='number']) {
+.field input:is([type='text'], [type='number'], [type='time']) {
   width: 100%;
   min-height: 3rem;
   padding: 0.625rem 0.75rem;

@@ -12,7 +12,7 @@ import {
   putRace,
   setActive,
 } from './lib/races.ts'
-import type { Race, Saved } from './lib/types.ts'
+import type { Race, Run, Saved } from './lib/types.ts'
 import { OverlapForm } from './OverlapForm.tsx'
 import { PlanWizard } from './PlanWizard.tsx'
 import { RaceForm } from './RaceForm.tsx'
@@ -26,7 +26,14 @@ const go = (path = '') => {
 const canPlan = (race: Race, today: string) => race.date > today && race.distanceKm <= MAX_PLAN_KM
 
 /** Chooses between the race list and the screens for one race, using the address. */
-export function PlanTab(props: { saved: Saved; now: Date; hash: string; onSaved: () => Promise<void> }) {
+export function PlanTab(props: {
+  saved: Saved
+  /** The runs to count, without possible duplicates. */
+  counted: Run[]
+  now: Date
+  hash: string
+  onSaved: () => Promise<void>
+}) {
   const { saved, now, onSaved } = props
   const { races } = saved
   const [failed, setFailed] = useState(false)
@@ -135,7 +142,7 @@ export function PlanTab(props: { saved: Saved; now: Date; hash: string; onSaved:
         <PlanWizard
           key={race.id}
           race={race}
-          saved={saved}
+          saved={{ ...saved, runs: props.counted }}
           now={now}
           onSave={(planned, kept) =>
             save(

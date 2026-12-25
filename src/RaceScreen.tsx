@@ -18,6 +18,7 @@ import {
 } from './lib/plan.ts'
 import { mondayOf } from './lib/planner.ts'
 import { describeDistance, describeTarget } from './lib/races.ts'
+import { isTyped } from './lib/typedRuns.ts'
 import type { PlanWeek, Race, Run, SessionRecord } from './lib/types.ts'
 import { SessionRow } from './SessionRow.tsx'
 
@@ -26,6 +27,7 @@ const describeRun = (run: Run) =>
     run.distanceKm === null ? 'distance not recorded' : `${run.distanceKm.toFixed(2)} km`,
     formatDuration(run.durationSec),
     run.distanceKm ? `${formatPace(run.durationSec / run.distanceKm)} min/km` : null,
+    run.avgHeartRate ? `${Math.round(run.avgHeartRate)} bpm` : null,
   ]
     .filter(Boolean)
     .join(', ')
@@ -67,6 +69,10 @@ export function RaceScreen(props: {
   const next = nextSessions(sessions, today)
   const daysLeft = daysBetween(today, race.date)
   const pain = currentPain(sessions)
+  // A paused race asks only when a typed run might have been imported as well.
+  const matches = matchSuggestions(sessions, runs).filter(
+    ({ session }) => race.active || isTyped(session.record.runId),
+  )
 
   // A session can be moved into a week the plan has no sessions for.
   const planWeeks = plan?.weeks ?? []
@@ -84,9 +90,16 @@ export function RaceScreen(props: {
     .filter((w) => w.rest || sessions.some((s) => mondayOf(s.record.date) === w.monday))
     .sort((a, b) => a.monday.localeCompare(b.monday))
 
-  async function save(...records: SessionRecord[]) {
+  const save = (...records: SessionRecord[]) => saveWithRun(records, null)
+
+  async function saveWithRun(records: SessionRecord[], typed: Run | null) {
+    // A typed run goes when its session is undone, or an imported run replaces it.
+    const replaced = records.flatMap((record) => {
+      const before = sessions.find((s) => s.id === record.id)?.record.runId ?? null
+      return isTyped(before) && before !== record.runId ? [before!] : []
+    })
     try {
-      await saveRecords(records)
+      await saveRecords(records, typed ? [typed] : [], replaced)
       setSaveFailed(false)
       await onSaved()
       return true
@@ -102,8 +115,8 @@ export function RaceScreen(props: {
   }
 
   /** Saves effort, pain and notes, closes the session, then shows any advice. */
-  async function saveDetails(session: Session, record: SessionRecord) {
-    const saved = await save(record)
+  async function saveDetails(session: Session, record: SessionRecord, typed: Run | null) {
+    const saved = await saveWithRun([record], typed)
     if (saved) {
       setOpenId(null)
       const showAdvice = race.active && needsCare({ ...session, record })
@@ -259,37 +272,41 @@ export function RaceScreen(props: {
               </section>
             )
           })}
-
-          {matchSuggestions(sessions, runs).map(({ session, run }) => (
-            <section className="panel" key={`${session.id} ${run.id}`}>
-              <h2>Is this your session?</h2>
-              <p>Planned for {describe(session)}</p>
-              <p>Imported run that day: {describeRun(run)}</p>
-              <div className="actions">
-                <button
-                  className="button"
-                  onClick={async () => {
-                    if (await save(confirmRun(session.record, run.id))) openSession(session.id)
-                  }}
-                >
-                  Yes, mark as done
-                </button>
-                <button
-                  className="button secondary"
-                  onClick={() =>
-                    save({
-                      ...session.record,
-                      rejectedRunIds: [...session.record.rejectedRunIds, run.id],
-                    })
-                  }
-                >
-                  No, not this one
-                </button>
-              </div>
-            </section>
-          ))}
         </div>
       )}
+
+      {matches.map(({ session, run }) => {
+        const typed = runs.find((r) => r.id === session.record.runId)
+        return (
+          <section className="panel" key={`${session.id} ${run.id}`}>
+            <h2>{typed ? 'Is this the run you typed in?' : 'Is this your session?'}</h2>
+            <p>Planned for {describe(session)}</p>
+            {typed && <p>You typed in: {describeRun(typed)}</p>}
+            <p>Imported run that day: {describeRun(run)}</p>
+            <div className="actions">
+              <button
+                className="button"
+                onClick={async () => {
+                  if (await save(confirmRun(session.record, run.id))) openSession(session.id)
+                }}
+              >
+                {typed ? 'Yes, use the imported run' : 'Yes, mark as done'}
+              </button>
+              <button
+                className="button secondary"
+                onClick={() =>
+                  save({
+                    ...session.record,
+                    rejectedRunIds: [...session.record.rejectedRunIds, run.id],
+                  })
+                }
+              >
+                No, not this one
+              </button>
+            </div>
+          </section>
+        )
+      })}
 
       {weeks.map((week) => {
         const sunday = addDays(week.monday, 6)
@@ -307,11 +324,18 @@ export function RaceScreen(props: {
                 session={s}
                 sessions={sessions}
                 today={today}
-                linkedRun={s.record.runId === null ? null : describeRunById(runs, s.record.runId)}
+                linkedRun={
+                  s.record.runId === null || isTyped(s.record.runId)
+                    ? null
+                    : describeRunById(runs, s.record.runId)
+                }
+                typedRun={
+                  isTyped(s.record.runId) ? (runs.find((r) => r.id === s.record.runId) ?? null) : null
+                }
                 open={openId === s.id}
                 onToggle={() => setOpenId(openId === s.id ? null : s.id)}
                 onSave={save}
-                onSaveDetails={(record) => saveDetails(s, record)}
+                onSaveDetails={(record, typed) => saveDetails(s, record, typed)}
               />
             ),
           })),

@@ -19,7 +19,7 @@ export interface Fitness {
 export const predictTime = (seconds: number, fromKm: number, toKm: number) =>
   seconds * (toKm / fromKm) ** 1.06
 
-/** Reads current fitness from imported runs. Uses the same windows as the dashboard. */
+/** Reads current fitness from saved runs. Uses the same windows as the dashboard. */
 export function readFitness(runs: Run[], now: Date): Fitness {
   const { lastFourWeeks, last30Days } = buildDashboard(runs, now)
   const since = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 89).getTime()

@@ -3,6 +3,7 @@ import { BackupPanel } from './BackupPanel.tsx'
 import { Dashboard } from './Dashboard.tsx'
 import { ImportPanel } from './ImportPanel.tsx'
 import { loadAll } from './lib/db.ts'
+import { countedRuns } from './lib/typedRuns.ts'
 import type { Saved } from './lib/types.ts'
 import { PlanTab } from './PlanTab.tsx'
 import { RunList } from './RunList.tsx'
@@ -63,6 +64,8 @@ export function App() {
     }
   }, [data, failed])
 
+  const runs = data ? countedRuns(data.runs, data.records) : []
+
   return (
     <>
       <main>
@@ -81,17 +84,17 @@ export function App() {
         </div>
         {!failed && data && screen !== 'Data' && (
           screen === 'Plan' ? (
-            <PlanTab saved={data} now={data.now} hash={hash} onSaved={refresh} />
-          ) : data.runs.length === 0 ? (
+            <PlanTab saved={data} counted={runs} now={data.now} hash={hash} onSaved={refresh} />
+          ) : runs.length === 0 ? (
             <section className="empty">
               <h2>No runs yet</h2>
-              <p>Import your Apple Health export to see your running here.</p>
+              <p>Import your Apple Health export, or record a session in your plan, to see your running here.</p>
               <a className="button" href="#/data">Go to import</a>
             </section>
           ) : screen === 'Runs' ? (
-            <RunList runs={data.runs.slice(-10).reverse()} />
+            <RunList runs={runs.slice(-10).reverse()} />
           ) : (
-            <Dashboard runs={data.runs} now={data.now} />
+            <Dashboard runs={runs} now={data.now} />
           )
         )}
       </main>

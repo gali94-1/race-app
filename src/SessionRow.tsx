@@ -1,9 +1,16 @@
 import { useState, type FormEvent } from 'react'
-import { formatWeekday } from './lib/format.ts'
+import { formatPace, formatWeekday } from './lib/format.ts'
 import {
-  checkMove, fromDay, originalDate, saveNotes, setStatus, type MoveWarnings, type Session,
+  checkMove,
+  fromDay,
+  originalDate,
+  saveNotes,
+  setStatus,
+  type MoveWarnings,
+  type Session,
 } from './lib/plan.ts'
-import type { Race, SessionRecord } from './lib/types.ts'
+import { makeTypedRun, readFields, typedRunDay, type RunFields } from './lib/typedRuns.ts'
+import type { Race, Run, SessionRecord } from './lib/types.ts'
 
 const day = (date: string) => formatWeekday(fromDay(date))
 
@@ -14,21 +21,27 @@ export function SessionRow(props: {
   today: string
   /** Description of the confirmed imported run, if there is one. */
   linkedRun: string | null
+  /** The run you typed in for this session, if there is one. */
+  typedRun: Run | null
   open: boolean
   onToggle: () => void
   onSave: (record: SessionRecord) => Promise<boolean>
-  onSaveDetails: (record: SessionRecord) => Promise<boolean>
+  onSaveDetails: (record: SessionRecord, typed: Run | null) => Promise<boolean>
 }) {
   const { session, today, linkedRun, open, onToggle, onSave } = props
   const { record } = session
   const { status } = record
 
   const state =
-    status === 'done' ? 'Done'
-    : status === 'skipped' ? 'Skipped'
-    : record.date === today ? 'Today'
-    : record.date < today ? 'Not recorded'
-    : ''
+    status === 'done'
+      ? 'Done'
+      : status === 'skipped'
+        ? 'Skipped'
+        : record.date === today
+          ? 'Today'
+          : record.date < today
+            ? 'Not recorded'
+            : ''
   const details = [
     session.optional && 'Optional',
     record.date !== originalDate(session.id) && `Moved from ${day(originalDate(session.id))}`,
@@ -60,7 +73,13 @@ export function SessionRow(props: {
               </button>
             </div>
             {session.kind !== 'race' && (
-              <MoveForm key={record.date} race={props.race} session={session} sessions={props.sessions} onSave={onSave} />
+              <MoveForm
+                key={record.date}
+                race={props.race}
+                session={session}
+                sessions={props.sessions}
+                onSave={onSave}
+              />
             )}
           </>
         ) : (
@@ -69,7 +88,12 @@ export function SessionRow(props: {
             {status === 'skipped' && (
               <p className="note">Your other sessions stay as they are. Don't add this distance to them.</p>
             )}
-            <DetailsForm session={session} onSave={props.onSaveDetails} />
+            <DetailsForm
+              session={session}
+              askForRun={status === 'done' && !linkedRun}
+              typedRun={props.typedRun}
+              onSave={props.onSaveDetails}
+            />
             <div className="actions">
               <button className="button secondary" onClick={() => onSave(setStatus(record, 'planned'))}>
                 Undo {status === 'done' ? 'done' : 'skipped'}
@@ -132,10 +156,14 @@ function MoveForm(props: {
             </p>
           )}
           <div className="actions">
-            <button type="button" className="button" onClick={() => {
-              setDate(record.date)
-              setWarnings(null)
-            }}>
+            <button
+              type="button"
+              className="button"
+              onClick={() => {
+                setDate(record.date)
+                setWarnings(null)
+              }}
+            >
               Don't move it
             </button>
             <button type="button" className="button secondary" onClick={move}>
@@ -156,22 +184,108 @@ function MoveForm(props: {
 
 function DetailsForm(props: {
   session: Session
-  onSave: (record: SessionRecord) => Promise<boolean>
+  /** False when an imported run already gives the time, distance and heart rate. */
+  askForRun: boolean
+  typedRun: Run | null
+  onSave: (record: SessionRecord, typed: Run | null) => Promise<boolean>
 }) {
-  const { session, onSave } = props
+  const { session, askForRun, typedRun, onSave } = props
   const { record } = session
   const [effort, setEffort] = useState(record.effort)
   const [pain, setPain] = useState(record.pain)
   const [notes, setNotes] = useState(record.notes)
-  const unchanged = effort === record.effort && pain === record.pain && notes === record.notes
+  const [fields, setFields] = useState<RunFields>(() => ({
+    startTime: typedRun ? new Date(typedRun.start).toTimeString().slice(0, 5) : '',
+    time: typedRun
+      ? [
+          Math.floor(typedRun.durationSec / 3600),
+          Math.floor((typedRun.durationSec % 3600) / 60),
+          typedRun.durationSec % 60,
+        ].map(String)
+      : ['', '', ''],
+    distance: String(Number((typedRun?.distanceKm ?? session.km).toFixed(2))),
+    heartRate: typedRun?.avgHeartRate ? String(typedRun.avgHeartRate) : '',
+  }))
+  const [problem, setProblem] = useState('')
+  const day = typedRunDay(record, typedRun, new Date())
+  const taken = fields.time.reduce((total, part) => total * 60 + Number(part), 0)
+  const pace = taken > 0 && Number(fields.distance) > 0 ? taken / Number(fields.distance) : null
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    void onSave(saveNotes(session, { effort, pain, notes }))
+    const changed = saveNotes(session, { effort, pain, notes })
+    if (!askForRun) return void onSave(changed, null)
+    const read = readFields(fields, day, new Date())
+    setProblem(read.problem)
+    if (read.problem) return
+    const typed = read.details && makeTypedRun(record, read.details)
+    void onSave({ ...changed, runId: typed?.id ?? null }, typed)
   }
 
   return (
     <form onSubmit={submit}>
+      {askForRun && (
+        <>
+          <label className="field">
+            <span>Start time</span>
+            <input
+              type="time"
+              value={fields.startTime}
+              onChange={(e) => setFields({ ...fields, startTime: e.target.value })}
+            />
+          </label>
+          <fieldset className="field">
+            <legend>Time taken</legend>
+            <div className="time">
+              {['Hours', 'Minutes', 'Seconds'].map((label, i) => (
+                <label key={label}>
+                  {label}
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    max={i === 0 ? 24 : 59}
+                    placeholder="0"
+                    value={fields.time[i]}
+                    onChange={(e) =>
+                      setFields({
+                        ...fields,
+                        time: fields.time.map((t, j) => (j === i ? e.target.value : t)),
+                      })
+                    }
+                  />
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <label className="field">
+            <span>Distance (km)</span>
+            <input
+              type="number"
+              inputMode="decimal"
+              min={0}
+              max={500}
+              step="any"
+              value={fields.distance}
+              onChange={(e) => setFields({ ...fields, distance: e.target.value })}
+            />
+          </label>
+          <p className="note" aria-live="polite">
+            {pace
+              ? `Average pace: ${formatPace(pace)} min/km`
+              : 'Enter your start time and time taken to see your average pace and add this to your last 10 runs.'}
+          </p>
+          <label className="field">
+            <span>Average heart rate (bpm, optional)</span>
+            <input
+              type="number"
+              inputMode="numeric"
+              value={fields.heartRate}
+              onChange={(e) => setFields({ ...fields, heartRate: e.target.value })}
+            />
+          </label>
+        </>
+      )}
       {record.status === 'done' && (
         <label className="field">
           <span>Effort</span>
@@ -209,10 +323,13 @@ function DetailsForm(props: {
         <span>Notes</span>
         <textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
       </label>
+      {problem && (
+        <p className="status error" role="alert">
+          {problem}
+        </p>
+      )}
       <div className="actions">
-        <button className="button" disabled={unchanged}>
-          Save details
-        </button>
+        <button className="button">Save details</button>
       </div>
     </form>
   )

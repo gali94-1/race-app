@@ -1,3 +1,4 @@
+import { isTyped } from './typedRuns.ts'
 import type { PlannedSession, Race, Run, SessionRecord } from './types.ts'
 
 /*
@@ -121,14 +122,17 @@ export function currentPain(sessions: Session[]): Session | null {
   return latest?.record.pain ? latest : null
 }
 
-/** Imported runs on a session's date, for you to confirm or turn down. */
+/**
+ * Imported runs on a session's date, for you to confirm or turn down. A session
+ * with a run you typed in still asks, so the imported one can replace it.
+ */
 export function matchSuggestions(sessions: Session[], runs: Run[]): { session: Session; run: Run }[] {
   const used = new Set(sessions.map((s) => s.record.runId))
   return sessions.flatMap((session) => {
     const { status, runId, date, rejectedRunIds } = session.record
-    if (status === 'skipped' || runId) return []
+    if (status === 'skipped' || (runId && !isTyped(runId))) return []
     return runs
-      .filter((r) => toDay(r.start) === date && !used.has(r.id) && !rejectedRunIds.includes(r.id))
+      .filter((r) => !isTyped(r.id) && toDay(r.start) === date && !used.has(r.id) && !rejectedRunIds.includes(r.id))
       .map((run) => ({ session, run }))
   })
 }

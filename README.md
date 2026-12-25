@@ -59,6 +59,13 @@ ride, so you should see "12 runs found". The newest 10 are on the Runs screen.
 - "Running days" means sessions in the plan that are not skipped. Other runs you
   import are not counted.
 
+## Runs you type in
+
+- When you mark a session done, you can enter its start time, time taken,
+  distance and heart rate. The run then counts like an imported one.
+- If you import a run from the same day, the app asks if it is the same one. Until
+  you answer, only the imported run is counted.
+
 ## Backup and restore
 
 On the Data screen, **Save backup** downloads one file with your runs, races and

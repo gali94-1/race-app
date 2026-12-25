@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { formatDate, formatPace, formatShortDate } from './lib/format.ts'
 import { buildDashboard } from './lib/stats.ts'
+import { isTyped } from './lib/typedRuns.ts'
 import type { Run } from './lib/types.ts'
 import { WeekChart } from './WeekChart.tsx'
 
@@ -27,6 +28,8 @@ function Stat(props: { label: string; value: string | null; unit: string; childr
 export function Dashboard({ runs, now }: { runs: Run[]; now: Date }) {
   const { weeks, lastFourWeeks: four, last30Days: month, last90Days } = buildDashboard(runs, now)
   const { longest } = month
+  const latest = runs.findLast((run) => !isTyped(run.id))
+  const hasTyped = runs.some((run) => isTyped(run.id))
   const { fastest } = last90Days
   const fourTotal = four.runsByWeek.reduce((a, b) => a + b, 0)
   const noDistance =
@@ -36,10 +39,12 @@ export function Dashboard({ runs, now }: { runs: Run[]; now: Date }) {
 
   return (
     <div className="dashboard">
-      <p className="note">
-        Latest imported run: {formatDate(runs[runs.length - 1].start)}. Runs after your last export
-        are missing until you import a new one.
-      </p>
+      {latest && (
+        <p className="note">
+          Latest imported run: {formatDate(latest.start)}. Runs after your last export are missing
+          until you import a new one{hasTyped && ' or type them in'}.
+        </p>
+      )}
 
       <section aria-labelledby="weeks-title">
         <h2 id="weeks-title">Distance per week (km)</h2>

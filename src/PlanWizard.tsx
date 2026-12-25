@@ -353,11 +353,11 @@ function FitnessNote({ known, saved, today }: { known: Fitness; saved: Saved; to
   const isOld = toDay(latest.start) < addDays(today, -7)
   return (
     <>
-      <p>From your imported runs. Correct anything that is wrong, because your plan starts from here.</p>
+      <p>From your saved runs. Correct anything that is wrong, because your plan starts from here.</p>
       <p className="note">
         Weekly figures are from the last 4 complete weeks. Your pace is estimated from your best run of 5 km
         or more in the last 90 days, so it may be too slow if you only ran easily.
-        {isOld && ` Your latest imported run was on ${formatDate(latest.start)}, so newer runs are missing.`}
+        {isOld && ` Your latest saved run was on ${formatDate(latest.start)}, so newer runs are missing.`}
       </p>
     </>
   )
