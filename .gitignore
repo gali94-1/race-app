@@ -1,0 +1,24 @@
+# Installed packages and build output
+node_modules/
+dist/
+*.log
+*.tsbuildinfo
+.DS_Store
+
+# PRIVATE: health exports and backups must never be committed
+*.zip
+*.xml
+*.gpx
+apple_health_export/
+health-exports/
+backups/
+*backup*.json
+*.bak
+
+# The one exception: the made-up sample file
+!sample-data/sample-export.zip
+
+# Personal settings
+.env*
+*.local
+.claude/settings.local.json
